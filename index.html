@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>NEURO DUEL</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,'SF Pro Display',system-ui,sans-serif;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:#0b0f17;color:#fff;display:flex;justify-content:center;min-height:100vh;overflow:hidden}
+#app{width:100%;max-width:440px;min-height:100vh;background:#0b0f17;display:flex;flex-direction:column;padding:16px;position:relative;overflow:hidden}
+.hero{font-size:1.4rem;font-weight:800;text-align:center;margin-bottom:4px;background:linear-gradient(90deg,#7c5cff,#22d3ee);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.sub{text-align:center;color:#7a8399;font-size:.8rem;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.stat{background:#131a26;border-radius:12px;padding:10px 6px;text-align:center;border:1px solid #1e2836}
+.stat .lbl{font-size:.62rem;color:#7a8399;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+.stat .val{font-size:.95rem;font-weight:800;color:#fff}
+.btn{width:100%;padding:16px;border-radius:14px;border:none;font-size:1rem;font-weight:700;cursor:pointer;transition:.15s;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(135deg,#7c5cff,#5b3fd9);color:#fff;box-shadow:0 4px 20px rgba(124,92,255,.4)}
+.btn.secondary{background:#131a26;color:#fff;border:1px solid #1e2836}
+.btn.gold{background:linear-gradient(135deg,#f5b842,#d99b1f);color:#0b0f17;font-weight:800}
+.btn.daily{background:linear-gradient(135deg,#22d3ee,#0891b2);color:#0b0f17}
+.btn.challenge{background:linear-gradient(135deg,#f43f5e,#be123c);color:#fff;box-shadow:0 4px 20px rgba(244,63,94,.4)}
+.game{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+.round-info{text-align:center;margin-bottom:14px;font-size:.85rem;color:#7a8399}
+.round-info b{color:#22d3ee;font-size:1rem}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;max-width:340px;aspect-ratio:1/1;margin-bottom:16px}
+.cell{aspect-ratio:1/1;border-radius:14px;background:#131a26;border:1.5px solid #1e2836;display:flex;align-items:center;justify-content:center;font-size:1.6rem;font-weight:800;color:#fff;cursor:pointer;transition:.15s;position:relative}
+.cell:active{transform:scale(.92)}
+.cell.shown{background:#1f2937;border-color:#22d3ee;color:#22d3ee;box-shadow:0 0 20px rgba(34,211,238,.4);animation:pop .25s ease}
+.cell.hidden{background:#131a26;color:transparent}
+.cell.correct{background:#15803d;border-color:#22c55e;color:#fff;animation:correctPop .3s ease}
+.cell.wrong{background:#7f1d1d;border-color:#ef4444;animation:shake .3s ease}
+.cell.clicked{background:#1e3a8a;border-color:#3b82f6}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes correctPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.ghost-bar{width:100%;max-width:340px;height:8px;background:#131a26;border-radius:10px;overflow:hidden;margin-bottom:10px;position:relative;border:1px solid #1e2836}
+.ghost-fill{height:100%;background:linear-gradient(90deg,#f43f5e,#be123c);border-radius:10px;transition:width .3s ease}
+.ghost-label{font-size:.7rem;color:#f43f5e;text-align:center;margin-bottom:6px;font-weight:600}
+.timer{font-size:2.2rem;font-weight:900;color:#22d3ee;text-align:center;margin-bottom:8px;font-variant-numeric:tabular-nums}
+.hint{text-align:center;color:#7a8399;font-size:.78rem;margin-bottom:10px;min-height:20px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.85);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal.show{display:flex}
+.modal-card{background:#131a26;border-radius:20px;padding:24px 20px;max-width:360px;width:100%;text-align:center;border:1px solid #1e2836;animation:pop .3s ease}
+.modal-card h3{font-size:1.25rem;margin-bottom:10px}
+.modal-card p{color:#b8c4d8;font-size:.88rem;line-height:1.5;margin-bottom:18px}
+.modal-card .btn{margin-bottom:8px}
+.toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#1e2836;color:#fff;padding:10px 18px;border-radius:20px;font-weight:600;font-size:.82rem;opacity:0;transition:.2s;pointer-events:none;z-index:200;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.5)}
+.toast.show{opacity:1}
+.result{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px 0}
+.result-title{font-size:1.8rem;font-weight:900;margin-bottom:6px;background:linear-gradient(90deg,#7c5cff,#22d3ee);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.result-time{font-size:2.6rem;font-weight:900;color:#22d3ee;margin-bottom:4px;font-variant-numeric:tabular-nums}
+.result-sub{color:#7a8399;font-size:.82rem;margin-bottom:16px}
+.result-vs{background:#131a26;border-radius:14px;padding:14px;width:100%;max-width:340px;margin-bottom:16px;border:1px solid #1e2836}
+.result-vs div{display:flex;justify-content:space-between;padding:6px 0;font-size:.88rem;border-bottom:1px solid #1e2836}
+.result-vs div:last-child{border-bottom:none}
+.result-vs .me{color:#22d3ee;font-weight:700}
+.result-vs .opp{color:#f43f5e;font-weight:700}
+.result-vs .win{color:#22c55e;font-weight:800}
+.result-vs .lose{color:#ef4444;font-weight:800}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="menu">
+    <div class="hero">NEURO DUEL</div>
+    <div class="sub">Дуэль на память и скорость</div>
+    <div class="stats">
+      <div class="stat"><div class="lbl">🔥 Огонёк</div><div class="val" id="streakVal">0</div></div>
+      <div class="stat"><div class="lbl">⏱ Рекорд</div><div class="val" id="bestVal">—</div></div>
+      <div class="stat"><div class="lbl">🏆 Победы</div><div class="val" id="winsVal">0</div></div>
+    </div>
+    <button class="btn primary" id="startBtn">▶ Начать дуэль</button>
+    <button class="btn daily" id="dailyBtn">🌟 Испытание дня</button>
+    <button class="btn secondary" id="rulesBtn">📖 Как играть</button>
+    <button class="btn gold" id="goldBtn">⭐ Золотой статус карточки</button>
+  </div>
+
+  <div id="gameScreen" class="hidden">
+    <div class="round-info">Раунд <b id="roundNum">1</b> из 4</div>
+    <div id="ghostContainer" class="hidden">
+      <div class="ghost-label">👻 Призрак: <span id="ghostName">Соперник</span></div>
+      <div class="ghost-bar"><div class="ghost-fill" id="ghostFill" style="width:0%"></div></div>
+    </div>
+    <div class="timer" id="timerDisplay">0.00</div>
+    <div class="hint" id="hint">Запоминай цифры...</div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div id="resultScreen" class="result hidden">
+    <div class="result-title" id="resultTitle">Отлично!</div>
+    <div class="result-time" id="resultTime">0.00с</div>
+    <div class="result-sub" id="resultSub">Ты обогнал 85% игроков</div>
+    <div class="result-vs" id="resultVs"></div>
+    <canvas id="shareCanvas" style="width:100%;max-width:340px;border-radius:16px;margin-bottom:14px;border:1px solid #1e2836;"></canvas>
+    <button class="btn challenge" id="challengeBtn">⚔️ Бросить вызов другу</button>
+    <button class="btn secondary" id="againBtn">🔄 Играть снова</button>
+    <button class="btn secondary" id="toMenuBtn">🏠 В меню</button>
+  </div>
+
+</div>
+
+<div class="modal" id="modal">
+  <div class="modal-card">
+    <h3 id="modalTitle"></h3>
+    <p id="modalText"></p>
+    <button class="btn primary" id="modalBtn"></button>
+    <button class="btn secondary" id="modalClose">Закрыть</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// =====================================================================
+// НАСТРОЙКИ — НАСТРОЙ ПОД СЕБЯ
+// =====================================================================
+// BOT_USERNAME — юзернейм твоего Telegram-бота БЕЗ символа @
+// Пример: если бот @MyNeuroDuelBot, то пиши 'MyNeuroDuelBot'
+const BOT_USERNAME = 'TheMyEmpireBot';
+// APP_NAME — короткое имя приложения (short_name) в @BotFather, БЕЗ пробелов
+// Пример: 'neuroduel'
+const APP_NAME = 'neuroduel';
+// =====================================================================
+
+window.addEventListener('DOMContentLoaded', () => {
+  try { window.Telegram.WebApp.ready(); window.Telegram.WebApp.expand(); } catch(e) {}
+
+  const tg = window.Telegram?.WebApp;
+  const startParam = tg?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get('startapp') || '';
+  const tgUser = tg?.initDataUnsafe?.user || { first_name: 'Игрок' };
+  const tgUserId = tgUser.id || ('guest_' + Math.floor(Math.random() * 1000000));
+
+  // ===== HAPTIC =====
+  function haptic(type) {
+    try {
+      if (!tg?.HapticFeedback) return;
+      if (type === 'light') tg.HapticFeedback.impactOccurred('light');
+      else if (type === 'medium') tg.HapticFeedback.impactOccurred('medium');
+      else if (type === 'heavy') tg.HapticFeedback.impactOccurred('heavy');
+      else if (type === 'success') tg.HapticFeedback.notificationOccurred('success');
+      else if (type === 'error') tg.HapticFeedback.notificationOccurred('error');
+      else if (type === 'warning') tg.HapticFeedback.notificationOccurred('warning');
+    } catch(e) {}
+  }
+
+  // ===== LOCALSTORAGE =====
+  const LS = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem('nd_' + k)) ?? d; } catch(e) { return d; } },
+    set(k, v) { try { localStorage.setItem('nd_' + k, JSON.stringify(v)); } catch(e) {} }
+  };
+
+  let stats = {
+    streak: LS.get('streak', 0),
+    lastDay: LS.get('lastDay', null),
+    best: LS.get('best', 0),
+    wins: LS.get('wins', 0)
+  };
+
+  function saveStats() {
+    LS.set('streak', stats.streak);
+    LS.set('lastDay', stats.lastDay);
+    LS.set('best', stats.best);
+    LS.set('wins', stats.wins);
+  }
+
+  function updateStreakOnOpen() {
+    const today = new Date().toDateString();
+    if (stats.lastDay !== today) {
+      const yesterday = new Date(Date.now() - 86400000).toDateString();
+      if (stats.lastDay === yesterday) stats.streak++;
+      else stats.streak = 1;
+      stats.lastDay = today;
+      saveStats();
+    }
+  }
+
+  // ===== SEEDED RNG =====
+  function rngFromSeed(seed) {
+    let s = 0;
+    const str = String(seed);
+    for (let i = 0; i < str.length; i++) s = (s * 31 + str.charCodeAt(i)) >>> 0;
+    return function() {
+      s = (s * 1103515245 + 12345) & 0x7fffffff;
+      return s / 0x7fffffff;
+    };
+  }
+
+  function generateLayout(seed, round) {
+    const rng = rngFromSeed(seed + '_r' + round);
+    const counts = [4, 5, 6, 7];
+    const count = counts[round];
+    const cells = [];
+    const used = new Set();
+    while (cells.length < count) {
+      const pos = Math.floor(rng() * 16);
+      if (!used.has(pos)) { used.add(pos); cells.push(pos); }
+    }
+    const numbers = cells.map((_, i) => i + 1);
+    const shuffled = numbers.slice();
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    const layout = {};
+    cells.forEach((pos, i) => { layout[pos] = shuffled[i]; });
+    return layout;
+  }
+
+  // ===== СОСТОЯНИЕ ИГРЫ =====
+  let game = null;
+
+  function startGame(seed, opponentInfo) {
+    game = {
+      seed: seed,
+      round: 0,
+      layouts: [0,1,2,3].map(r => generateLayout(seed, r)),
+      totalStart: performance.now(),
+      roundStart: 0,
+      playerTimes: [],
+      currentOrder: [],
+      clicked: [],
+      state: 'showing',
+      opponent: opponentInfo || null,
+      isDaily: seed.startsWith('DAILY_')
+    };
+    showScreen('game');
+    startRound();
+  }
+
+  function startRound() {
+    const round = game.round;
+    document.getElementById('roundNum').textContent = round + 1;
+    const grid = document.getElementById('grid');
+    const layout = game.layouts[round];
+    game.currentOrder = Object.keys(layout).sort((a,b) => layout[a] - layout[b]);
+    game.clicked = [];
+    game.state = 'showing';
+
+    grid.innerHTML = '';
+    for (let i = 0; i < 16; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.index = i;
+      grid.appendChild(cell);
+    }
+
+    document.getElementById('hint').textContent = 'Запоминай цифры...';
+    haptic('medium');
+
+    for (let i = 0; i < 16; i++) {
+      const cell = grid.children[i];
+      if (layout[i] !== undefined) {
+        cell.textContent = layout[i];
+        cell.classList.add('shown');
+      }
+    }
+
+    setTimeout(() => {
+      if (!game || game.round !== round) return;
+      for (let i = 0; i < 16; i++) {
+        const cell = grid.children[i];
+        if (cell.classList.contains('shown')) {
+          cell.classList.remove('shown');
+          cell.classList.add('hidden');
+          cell.textContent = '';
+        }
+      }
+      document.getElementById('hint').textContent = 'Нажимай цифры по порядку!';
+      game.state = 'playing';
+      game.roundStart = performance.now();
+      tickTimer();
+    }, 1400);
+  }
+
+  function tickTimer() {
+    if (!game || game.state !== 'playing') return;
+    const elapsed = (performance.now() - game.roundStart) / 1000;
+    document.getElementById('timerDisplay').textContent = elapsed.toFixed(2);
+    requestAnimationFrame(tickTimer);
+  }
+
+  function onCellClick(index) {
+    if (!game || game.state !== 'playing') return;
+    const grid = document.getElementById('grid');
+    const cell = grid.children[index];
+    if (game.clicked.includes(index)) return;
+
+    const expectedNum = game.clicked.length + 1;
+    const layout = game.layouts[game.round];
+    const actualNum = layout[index];
+
+    if (actualNum === expectedNum) {
+      game.clicked.push(index);
+      cell.classList.add('correct');
+      cell.textContent = actualNum;
+      haptic('light');
+      if (game.clicked.length === game.currentOrder.length) {
+        completeRound();
+      }
+    } else {
+      game.state = 'wrong';
+      cell.classList.add('wrong');
+      cell.textContent = actualNum || '✕';
+      haptic('error');
+      showSecondChance();
+    }
+  }
+
+  function completeRound() {
+    game.state = 'waiting';
+    const elapsed = (performance.now() - game.roundStart) / 1000;
+    game.playerTimes.push(elapsed);
+    haptic('success');
+
+    if (game.round < 3) {
+      setTimeout(() => {
+        game.round++;
+        startRound();
+      }, 500);
+    } else {
+      finishGame();
+    }
+  }
+
+  function finishGame() {
+    game.state = 'done';
+    const totalTime = game.playerTimes.reduce((a, b) => a + b, 0);
+    document.getElementById('timerDisplay').textContent = totalTime.toFixed(2);
+
+    if (totalTime < stats.best || stats.best === 0) {
+      stats.best = totalTime;
+      saveStats();
+    }
+
+    const beat = Math.max(10, Math.min(95, Math.round(100 - (totalTime / 12) * 100)));
+
+    let vsHtml = '';
+    let resultTitle = 'Отлично!';
+    let resultSub = `Ты обогнал ${beat}% игроков`;
+
+    if (game.opponent) {
+      const oppTime = game.opponent.time;
+      const oppName = game.opponent.name;
+      const win = totalTime < oppTime;
+      if (win) {
+        resultTitle = '🏆 Победа!';
+        stats.wins++;
+        saveStats();
+        haptic('success');
+      } else {
+        resultTitle = '💔 Поражение';
+        haptic('error');
+      }
+      vsHtml = `
+        <div><span>👤 ${escapeHtml(tgUser.first_name || 'Ты')}</span><span class="me">${totalTime.toFixed(2)}с</span></div>
+        <div><span>👻 ${escapeHtml(oppName)}</span><span class="opp">${oppTime.toFixed(2)}с</span></div>
+        <div><span>Вердикт</span><span class="${win ? 'win' : 'lose'}">${win ? '🏆 Ты победил!' : '😔 Ты проиграл'}</span></div>
+      `;
+    }
+
+    document.getElementById('resultTitle').textContent = resultTitle;
+    document.getElementById('resultTime').textContent = totalTime.toFixed(2) + 'с';
+    document.getElementById('resultSub').textContent = resultSub;
+    document.getElementById('resultVs').innerHTML = vsHtml;
+
+    drawShareCard(totalTime, beat, game.opponent);
+    showScreen('result');
+  }
+
+  function showSecondChance() {
+    showModal('😱 Ошибка!', 'Не успокоился? Попробуй ещё раз этот раунд — но сначала посмотри короткую рекламу.',
+      '📺 Смотреть рекламу', () => {
+        // ============================================================
+        // МОНЕТИЗАЦИЯ: Вставьте сюда вызов SDK Adsgram (или другого рекламного SDK).
+        // Пример:
+        // window.Adsgram?.init({ blockId: "ваш_block_id" }).show()
+        //   .then(() => { continueRound(); })
+        //   .catch(() => { continueRound(); });
+        // Для теста — просто продолжаем:
+        continueRound();
+        // ============================================================
+      });
+  }
+
+  function continueRound() {
+    hideModal();
+    if (!game) return;
+    game.clicked = [];
+    game.state = 'showing';
+    const grid = document.getElementById('grid');
+    const layout = game.layouts[game.round];
+    for (let i = 0; i < 16; i++) {
+      const cell = grid.children[i];
+      cell.className = 'cell';
+      cell.textContent = '';
+      if (layout[i] !== undefined) {
+        cell.textContent = layout[i];
+        cell.classList.add('shown');
+      }
+    }
+    document.getElementById('hint').textContent = 'Запоминай цифры...';
+    setTimeout(() => {
+      if (!game) return;
+      for (let i = 0; i < 16; i++) {
+        const cell = grid.children[i];
+        if (cell.classList.contains('shown')) {
+          cell.classList.remove('shown');
+          cell.classList.add('hidden');
+          cell.textContent = '';
+        }
+      }
+      document.getElementById('hint').textContent = 'Нажимай цифры по порядку!';
+      game.state = 'playing';
+      game.roundStart = performance.now();
+      tickTimer();
+    }, 1400);
+  }
+
+  // ===== CANVAS SHARE =====
+  function drawShareCard(totalTime, beat, opponent) {
+    const canvas = document.getElementById('shareCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = 340, H = 340;
+    canvas.width = W; canvas.height = H;
+
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, '#0b0f17');
+    grad.addColorStop(1, '#131a26');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    const g2 = ctx.createLinearGradient(0, 0, W, 0);
+    g2.addColorStop(0, '#7c5cff');
+    g2.addColorStop(1, '#22d3ee');
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, W, 4);
+
+    ctx.fillStyle = '#22d3ee';
+    ctx.font = 'bold 12px system-ui,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('NEURO DUEL', W/2, 34);
+
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 20px system-ui,sans-serif';
+    ctx.fillText('РЕЗУЛЬТАТ', W/2, 64);
+
+    ctx.fillStyle = '#22d3ee';
+    ctx.font = 'bold 44px system-ui,sans-serif';
+    ctx.fillText(totalTime.toFixed(2) + 'с', W/2, 120);
+
+    ctx.fillStyle = '#7a8399';
+    ctx.font = '13px system-ui,sans-serif';
+    ctx.fillText('Обогнал ' + beat + '% игроков', W/2, 148);
+
+    ctx.strokeStyle = '#1e2836';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(30, 170); ctx.lineTo(W-30, 170);
+    ctx.stroke();
+
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 15px system-ui,sans-serif';
+    ctx.fillText(tgUser.first_name || 'Игрок', W/2, 200);
+
+    if (opponent) {
+      const oppTime = opponent.time;
+      const win = totalTime < oppTime;
+      ctx.fillStyle = win ? '#22c55e' : '#ef4444';
+      ctx.font = 'bold 14px system-ui,sans-serif';
+      ctx.fillText(win ? '🏆 ПОБЕДА' : '💔 ПОРАЖЕНИЕ', W/2, 228);
+      ctx.fillStyle = '#7a8399';
+      ctx.font = '12px system-ui,sans-serif';
+      ctx.fillText('Соперник: ' + opponent.na
