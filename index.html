@@ -1,0 +1,288 @@
+```html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Путь с нуля: Империя</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:#050a16;color:#e8e0cc;display:flex;justify-content:center;align-items:center;min-height:100vh;padding:6px}
+#app{width:100%;max-width:480px;height:97vh;max-height:880px;background:linear-gradient(160deg,#0a1428,#061024);border-radius:24px;box-shadow:0 0 50px rgba(212,175,55,.15),0 0 0 1px rgba(212,175,55,.3);display:flex;flex-direction:column;overflow:hidden;position:relative}
+.hdr{padding:14px 14px 8px;border-bottom:1px solid rgba(212,175,55,.2);background:rgba(5,10,22,.95);z-index:10}
+.top-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.player{color:#d4af37;font-weight:700;font-size:1rem;display:flex;align-items:center;gap:6px;text-shadow:0 0 12px rgba(212,175,55,.5)}
+.day-badge{background:rgba(212,175,55,.12);border:1px solid rgba(212,175,55,.4);color:#f0d878;font-size:.72rem;padding:3px 10px;border-radius:20px;font-weight:700}
+.sound{background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.35);color:#d4af37;width:36px;height:36px;border-radius:50%;font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.sound:active{transform:scale(.92)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.stat{background:rgba(212,175,55,.06);border:1px solid rgba(212,175,55,.2);border-radius:12px;padding:6px 4px;text-align:center}
+.stat .lbl{font-size:.6rem;color:#a89870;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}
+.stat .val{font-size:.8rem;font-weight:800;color:#f0d878}
+.stat.capital .val{color:#ffd966}
+.stat.rep .val{color:#7df9ff}
+.stat.energy .val{color:#7dff9e}
+.stat.stress .val{color:#ff7d9e}
+.tab{flex:1;display:none;flex-direction:column;overflow-y:auto;padding:14px}
+.tab.on{display:flex}
+.card{background:linear-gradient(145deg,#0f1d38,#0a1526);border:1px solid rgba(212,175,55,.3);border-radius:20px;padding:16px;margin-bottom:14px;animation:fadeIn .4s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.card .tag{font-size:.66rem;color:#d4af37;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;font-weight:700}
+.card h3{font-size:1.02rem;color:#fff;margin-bottom:10px;line-height:1.35}
+.card p{font-size:.83rem;color:#b8c4d8;line-height:1.5;margin-bottom:12px}
+.choice{background:rgba(212,175,55,.08);border:1px solid rgba(212,175,55,.4);border-radius:14px;padding:12px;margin-bottom:8px;color:#f0d878;font-weight:700;font-size:.85rem;cursor:pointer;text-align:left;transition:.15s;display:flex;flex-direction:column;gap:4px}
+.choice:active{transform:scale(.98);background:rgba(212,175,55,.2);box-shadow:0 0 20px rgba(212,175,55,.3)}
+.choice .cons{font-size:.7rem;color:#a89870;font-weight:400}
+.asset{background:linear-gradient(145deg,#0f1d38,#0a1526);border:1px solid rgba(212,175,55,.25);border-radius:16px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.asset.owned{border-color:rgba(125,255,158,.5);background:linear-gradient(145deg,#0a2818,#061a10)}
+.asset-info{flex:1;min-width:0}
+.asset-info h4{font-size:.86rem;color:#fff;margin-bottom:3px}
+.asset-info p{font-size:.7rem;color:#a89870;line-height:1.4}
+.asset-btn{background:rgba(212,175,55,.15);border:1px solid rgba(212,175,55,.5);color:#f0d878;font-weight:700;padding:8px 12px;border-radius:20px;font-size:.72rem;cursor:pointer;white-space:nowrap;transition:.2s}
+.asset-btn:active{transform:scale(.94)}
+.asset-btn:disabled{opacity:.4;pointer-events:none}
+.relax-row{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.relax-btn{flex:1;min-width:calc(33% - 6px);background:rgba(212,175,55,.08);border:1px solid rgba(212,175,55,.35);color:#f0d878;font-weight:700;font-size:.72rem;padding:10px 6px;border-radius:14px;cursor:pointer;text-align:center;transition:.15s}
+.relax-btn:active{transform:scale(.95);background:rgba(212,175,55,.2)}
+.relax-btn:disabled{opacity:.4;pointer-events:none}
+.nav{display:flex;background:#05101e;border-top:1px solid rgba(212,175,55,.25);padding:6px;gap:4px}
+.nav button{flex:1;background:transparent;border:1px solid transparent;color:#7a8ba5;font-weight:600;font-size:.72rem;padding:10px 4px;border-radius:14px;cursor:pointer;transition:.2s;display:flex;flex-direction:column;align-items:center;gap:3px}
+.nav button.on{background:rgba(212,175,55,.12);color:#f0d878;border-color:rgba(212,175,55,.5);box-shadow:0 0 15px rgba(212,175,55,.15)}
+.nav button .ic{font-size:1.15rem}
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(15,29,56,.98);color:#f0d878;padding:12px 20px;border-radius:24px;font-weight:600;font-size:.78rem;border:1px solid rgba(212,175,55,.5);box-shadow:0 0 30px rgba(212,175,55,.4);opacity:0;transition:.25s;pointer-events:none;z-index:100;white-space:nowrap;max-width:92%}
+.toast.show{opacity:1}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.85);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:200;padding:20px}
+.modal.show{display:flex}
+.modal-card{background:linear-gradient(160deg,#0f1d38,#071022);border:2px solid rgba(212,175,55,.6);border-radius:24px;padding:26px 22px;max-width:360px;width:100%;text-align:center;box-shadow:0 0 60px rgba(212,175,55,.4);animation:fadeIn .4s ease}
+.modal-card h3{color:#d4af37;font-size:1.3rem;margin-bottom:14px}
+.modal-card p{color:#b8c4d8;font-size:.88rem;line-height:1.5;margin-bottom:20px}
+.modal-btn{background:linear-gradient(145deg,#d4af37,#a8842a);color:#05101e;border:none;border-radius:14px;padding:14px;font-weight:800;font-size:.92rem;cursor:pointer;width:100%}
+.modal-btn:active{transform:scale(.97)}
+.end-screen{flex:1;display:none;flex-direction:column;padding:18px;overflow-y:auto;background:radial-gradient(ellipse at top,#0a1a35,#050a16)}
+.end-screen.on{display:flex}
+.end-title{text-align:center;font-size:1.5rem;color:#d4af37;font-weight:800;margin-bottom:4px;text-shadow:0 0 25px rgba(212,175,55,.6);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{text-shadow:0 0 25px rgba(212,175,55,.6)}50%{text-shadow:0 0 40px rgba(212,175,55,1)}}
+.end-sub{text-align:center;color:#a89870;font-size:.8rem;margin-bottom:16px}
+.end-stats{background:rgba(15,29,56,.7);border:1px solid rgba(212,175,55,.3);border-radius:16px;padding:12px;margin-bottom:14px}
+.end-stats div{display:flex;justify-content:space-between;padding:5px 0;font-size:.82rem;border-bottom:1px solid rgba(212,175,55,.1)}
+.end-stats div:last-child{border-bottom:none}
+.end-stats .lbl{color:#a89870}.end-stats .val{color:#f0d878;font-weight:700}
+.end-btn{background:linear-gradient(145deg,#d4af37,#a8842a);color:#05101e;border:none;border-radius:16px;padding:14px;font-weight:800;font-size:.95rem;cursor:pointer;margin-bottom:10px;box-shadow:0 0 25px rgba(212,175,55,.5)}
+.end-btn:active{transform:scale(.97)}
+.end-btn.sec{background:transparent;color:#d4af37;border:2px solid rgba(212,175,55,.5);box-shadow:none}
+.end-btn.chall{background:linear-gradient(145deg,#ff3d7f,#b01e5e);color:#fff;border:none;box-shadow:0 0 25px rgba(255,45,122,.6)}
+.trophy-item{display:flex;align-items:center;background:rgba(212,175,55,.06);border:1px solid rgba(212,175,55,.2);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:.82rem;gap:8px}
+.trophy-item.locked{opacity:.55}
+.trophy-item .icon{font-size:1.2rem}
+.trophy-item .info{flex:1}
+.trophy-item .info h4{color:#f0d878;font-size:.85rem;margin-bottom:2px}
+.trophy-item .info p{color:#a89870;font-size:.7rem}
+.timer-badge{background:rgba(125,255,158,.15);border:1px solid rgba(125,255,158,.4);color:#7dff9e;font-size:.7rem;padding:2px 8px;border-radius:12px;font-weight:700;margin-left:4px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="hdr">
+    <div class="top-row">
+      <div class="player">👤 <span id="playerName">Основатель</span></div>
+      <div class="day-badge">День <b id="dayNum">1</b></div>
+      <button class="sound" id="soundBtn">🔊</button>
+    </div>
+    <div class="stats">
+      <div class="stat capital"><div class="lbl">Капитал</div><div class="val" id="capitalVal">1 000 ₽</div></div>
+      <div class="stat rep"><div class="lbl">Репутация</div><div class="val" id="repVal">20%</div></div>
+      <div class="stat energy"><div class="lbl">Энергия</div><div class="val" id="energyVal">80%</div></div>
+      <div class="stat stress"><div class="lbl">Стресс</div><div class="val" id="stressVal">10%</div></div>
+    </div>
+  </div>
+
+  <div class="tab on" id="tabEvent">
+    <div id="eventCard"></div>
+    <div id="relaxPanel"></div>
+  </div>
+
+  <div class="tab" id="tabAssets">
+    <div id="assetsList"></div>
+  </div>
+
+  <div class="tab" id="tabTrophy">
+    <div id="trophyList"></div>
+  </div>
+
+  <div class="tab" id="tabEnd">
+    <div class="end-title" id="endTitle"></div>
+    <div class="end-sub" id="endSub"></div>
+    <div class="end-stats" id="endStats"></div>
+    <button class="end-btn" id="restartBtn">🔄 Начать заново</button>
+    <button class="end-btn chall" id="endChallengeBtn">⚔️ Бросить вызов другу</button>
+  </div>
+
+  <div class="nav" id="mainNav">
+    <button class="on" data-tab="tabEvent"><span class="ic">📅</span>Событие</button>
+    <button data-tab="tabAssets"><span class="ic">🏢</span>Активы</button>
+    <button data-tab="tabTrophy"><span class="ic">🏆</span>Титулы</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="dailyModal">
+  <div class="modal-card">
+    <h3>🎁 Бонус нового дня</h3>
+    <p id="dailyText">Добро пожаловать обратно!<br>+3 000 ₽ и +20% энергии</p>
+    <button class="modal-btn" id="claimDailyBtn">Забрать бонус</button>
+  </div>
+</div>
+
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+  try { window.Telegram.WebApp.ready(); window.Telegram.WebApp.expand(); } catch(e) {}
+  let playerName = 'Основатель';
+  try { playerName = window.Telegram?.WebApp?.initDataUnsafe?.user?.first_name || 'Основатель'; } catch(e) {}
+  document.getElementById('playerName').textContent = playerName;
+
+  // ===== ЗВУК =====
+  let soundOn = true, actx = null;
+  function tone(f, d=.08, t='sine', v=.08) {
+    if(!soundOn) return;
+    try {
+      if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if(actx.state === 'suspended') actx.resume();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = t; o.frequency.value = f;
+      g.gain.setValueAtTime(v, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + d);
+      o.connect(g); g.connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + d);
+    } catch(e) {}
+  }
+  const clickSound = () => tone(660, .06, 'triangle', .07);
+  const goodSound = () => { tone(880, .1, 'sine', .1); setTimeout(() => tone(1320, .15, 'sine', .08), 80); };
+  const badSound = () => { tone(220, .15, 'sawtooth', .08); setTimeout(() => tone(165, .2, 'sawtooth', .06), 100); };
+  document.getElementById('soundBtn').onclick = (e) => {
+    soundOn = !soundOn;
+    e.target.textContent = soundOn ? '🔊' : '🔇';
+    if(soundOn) clickSound();
+  };
+
+  // ===== СОСТОЯНИЕ =====
+  const STATE_KEY = 'empireJourneyV2_' + playerName;
+  const DAILY_KEY = 'empireDaily_' + playerName;
+  const TIMER_KEY = 'empireTimer_' + playerName;
+  let state = {
+    day: 1, capital: 1000, rep: 20, energy: 80, stress: 10,
+    assets: 0, eventIndex: 0, usedEvents: [], isEnded: false, endTitle: '',
+    earnedTitles: [], dailyStreak: 0, lastDailyDate: null
+  };
+
+  // ===== СОБЫТИЯ (28 штук) =====
+  const EVENTS = [
+    { title: 'Первый заказчик', text: 'Знакомый просит сайт за 5 000 ₽ к утру. Ты неделю без заказов.',
+      c1: { label: 'Работать всю ночь', cap: 5000, rep: 5, en: -25, st: 15 },
+      c2: { label: 'Отказаться и выспаться', cap: 0, rep: -2, en: 10, st: -5 } },
+    { title: 'Стартап-питч', text: 'Инвестор хочет прототип через 3 дня.',
+      c1: { label: 'Рвать жилы', cap: -2000, rep: 15, en: -30, st: 20 },
+      c2: { label: 'Сказать честно о сроках', cap: 0, rep: 8, en: 5, st: -5 } },
+    { title: 'Партнёр-предатель', text: 'Партнёр взял бюджет и вложил в сомнительный проект.',
+      c1: { label: 'Публичный скандал', cap: -1000, rep: 10, en: -15, st: 20 },
+      c2: { label: 'Решить тихо', cap: -500, rep: -5, en: -10, st: 10 } },
+    { title: 'Крупный клиент', text: '50 000 ₽, но скидка 40% и неделя бесплатных правок.',
+      c1: { label: 'Взять с условиями', cap: 30000, rep: 8, en: -20, st: 15 },
+      c2: { label: 'Отказаться', cap: 0, rep: 5, en: 0, st: -5 } },
+    { title: 'Срыв дедлайна', text: '6 часов до сдачи. Клиент нервничает.',
+      c1: { label: 'Договориться о переносе', cap: 0, rep: -3, en: 5, st: -5 },
+      c2: { label: 'Сдать в последний момент', cap: 0, rep: 5, en: -25, st: 25 } },
+    { title: 'Выгодная инвестиция', text: 'Друг предлагает вложить 10 000 ₽ с обещанием x10.',
+      c1: { label: 'Рискнуть', cap: -10000, rep: 5, en: 5, st: 15 },
+      c2: { label: 'Сохранить стабильность', cap: 0, rep: 0, en: 0, st: -5 } },
+    { title: 'Честность против выгоды', text: 'Нашёл ошибку в договоре, которая даст 20 000 ₽.',
+      c1: { label: 'Сказать и переделать', cap: -500, rep: 15, en: -10, st: 10 },
+      c2: { label: 'Промолчать', cap: 20000, rep: -15, en: 0, st: 5 } },
+    { title: 'Первый сотрудник', text: 'Нужен помощник за 30 000 ₽/мес.',
+      c1: { label: 'Нанять', cap: -30000, rep: 10, en: 15, st: -10 },
+      c2: { label: 'Справиться самому', cap: 0, rep: 0, en: -15, st: 15 } },
+    { title: 'Чёрная полоса', text: 'Сомнительный заказ от анонима за 40 000 ₽.',
+      c1: { label: 'Взять, деньги нужны', cap: 40000, rep: -20, en: -10, st: 15 },
+      c2: { label: 'Держать марку', cap: 0, rep: 5, en: 5, st: 5 } },
+    { title: 'Публичный скандал', text: 'Негативный отзыв в соцсетях.',
+      c1: { label: 'Ответить публично', cap: 0, rep: 10, en: -15, st: 20 },
+      c2: { label: 'Промолчать', cap: 0, rep: -5, en: 0, st: 0 } },
+    { title: 'Тендер', text: '15 000 ₽ на документы, шанс победы 30%.',
+      c1: { label: 'Участвовать', cap: -15000, rep: 5, en: -15, st: 20 },
+      c2: { label: 'Пропустить', cap: 0, rep: 0, en: 5, st: -5 } },
+    { title: 'Курсы', text: 'Интенсив за 25 000 ₽ от топ-эксперта.',
+      c1: { label: 'Оплатить', cap: -25000, rep: 8, en: -5, st: 0 },
+      c2: { label: 'Учиться самому', cap: 0, rep: 0, en: -10, st: 5 } },
+    { title: 'Командировка', text: 'Выставка в другом городе. Расходы 20 000 ₽.',
+      c1: { label: 'Поехать', cap: -20000, rep: 12, en: -15, st: 10 },
+      c2: { label: 'Работать локально', cap: 0, rep: -2, en: 5, st: 0 } },
+    { title: 'Штраф налоговой', text: 'Мелкое нарушение. Оспорить или заплатить?',
+      c1: { label: 'Оспорить', cap: -5000, rep: 5, en: -15, st: 20 },
+      c2: { label: 'Заплатить', cap: -15000, rep: 0, en: 5, st: -10 } },
+    { title: 'Развилка в проекте', text: 'Сдать быстро или потратить 3 дня на шедевр.',
+      c1: { label: 'Сдать как есть', cap: 20000, rep: 3, en: 5, st: -5 },
+      c2: { label: 'Довести до идеала', cap: 25000, rep: 12, en: -20, st: 15 } },
+    { title: 'Партнёрство с крупным', text: 'Крупная компания: 70% им, 30% вам.',
+      c1: { label: 'Согласиться', cap: 30000, rep: 8, en: -10, st: 5 },
+      c2: { label: 'Отстоять 50/50', cap: 0, rep: -3, en: -5, st: 15 } },
+    { title: 'Отдых или работа', text: 'Друзья зовут на природу.',
+      c1: { label: 'Поехать', cap: -5000, rep: 0, en: 20, st: -20 },
+      c2: { label: 'Работать', cap: 10000, rep: 3, en: -15, st: 15 } },
+    { title: 'Судебный иск', text: 'Конкурент скопировал продукт. Юрист за 30 000 ₽.',
+      c1: { label: 'Судиться', cap: -30000, rep: 15, en: -20, st: 25 },
+      c2: { label: 'Простить', cap: 0, rep: -5, en: 0, st: 5 } },
+    { title: 'Новый рынок', text: 'Выход на новый регион: 50 000 ₽ на маркетинг.',
+      c1: { label: 'Инвестировать', cap: -50000, rep: 12, en: -15, st: 20 },
+      c2: { label: 'Подождать', cap: 0, rep: 0, en: 5, st: 0 } },
+    { title: 'Слияние', text: 'Конкурент предлагает слияние на равных.',
+      c1: { label: 'Согласиться', cap: 60000, rep: 5, en: -10, st: 15 },
+      c2: { label: 'Отказаться', cap: 0, rep: 8, en: -5, st: 5 } },
+    { title: 'Личный бренд', text: 'Предлагают вести колонку в бизнес-журнале.',
+      c1: { label: 'Согласиться', cap: 0, rep: 15, en: -10, st: 10 },
+      c2: { label: 'Отказаться', cap: 0, rep: -3, en: 5, st: -5 } },
+    { title: 'Кризис с поставщиком', text: 'Поставщик поднял цены на 30%.',
+      c1: { label: 'Искать замену', cap: -10000, rep: 8, en: -15, st: 15 },
+      c2: { label: 'Согласиться на цены', cap: -20000, rep: 0, en: 5, st: -5 } },
+    { title: 'Инвестиционный раунд', text: 'Фонд предлагает 500 000 ₽ за 20% компании.',
+      c1: { label: 'Взять деньги', cap: 500000, rep: 10, en: -5, st: 10 },
+      c2: { label: 'Развиваться самостоятельно', cap: 0, rep: 5, en: -10, st: 15 } },
+    { title: 'Проверка', text: 'Внеплановая налоговая проверка.',
+      c1: { label: 'Нанять консультанта', cap: -40000, rep: 5, en: -10, st: -10 },
+      c2: { label: 'Пройти самому', cap: 0, rep: 0, en: -20, st: 25 } },
+    { title: 'Благотворительность', text: 'Предлагают спонсировать детский проект.',
+      c1: { label: 'Помочь', cap: -30000, rep: 20, en: 0, st: -5 },
+      c2: { label: 'Отказаться', cap: 0, rep: -3, en: 5, st: 0 } },
+    { title: 'Развитие команды', text: 'Сотрудники просят обучение за счёт компании.',
+      c1: { label: 'Оплатить', cap: -25000, rep: 12, en: 10, st: -10 },
+      c2: { label: 'Отказать', cap: 0, rep: -8, en: -10, st: 10 } },
+    { title: 'Глобальный рынок', text: 'Заказчик из-за рубежа, оплата в валюте.',
+      c1: { label: 'Взяться', cap: 80000, rep: 10, en: -20, st: 15 },
+      c2: { label: 'Отказаться', cap: 0, rep: 0, en: 5, st: -5 } },
+    { title: 'Публичное выступление', text: 'Приглашают выступить на конференции.',
+      c1: { label: 'Выступить', cap: 0, rep: 15, en: -15, st: 15 },
+      c2: { label: 'Отказаться', cap: 0, rep: -3, en: 5, st: -5 } }
+  ];
+
+  // ===== АКТИВЫ =====
+  const ASSETS = [
+    { name: '💻 Старый ноутбук', desc: 'Доход +2 000 ₽/день', cost: 0, income: 2000 },
+    { name: '🏢 Мини-офис', desc: 'Доход +5 000 ₽/день', cost: 50000, income: 5000 },
+    { name: '🏬 Своя студия', desc: 'Доход +15 000 ₽/день', cost: 200000, income: 15000 },
+    { name: '🌆 Сеть филиалов', desc: 'Доход +40 000 ₽/день', cost: 800000, income: 40000 },
+    { name: '🌍 Международный холдинг', desc: 'Доход +150 000 ₽/день', cost: 3000000, income: 150000 }
+  ];
+
+  // ===== ТИТУЛЫ =====
+  const TITLES = [
+    { id: 'burnout', icon: '🔥', name: 'Выгоревший трудоголик', hint: 'Энергия упала до 0', check: s => s.energy <= 0 },
+    { id: 'honest', icon: '⚖️', name: 'Честный ремесленник', hint: 'Репутация ≥ 50 к 30-му дню', check: s => s.day >= 30 && s.rep >= 50 },
+    { id: 'cardinal', icon: '🎭', name: 'Серый кардинал', hint: 'Репутация < 20 и капитал > 500 000 ₽', check: s => s.rep < 20 && s.capital > 500000 },
+    { id: 'shark', icon: '🦈', name: 'Акула бизнеса', hint: 'Репутация ≥ 70 и капитал ≥ 1 000 000 ₽', check: s => s.rep >= 70 && s.capital >= 1000000 },
+    { id: 'hero', icon: '🌟', name: 'Народный герой', hint: 'Репутация ≥ 90%', check: s => s.rep >= 90 },
+    { id: 'crisis', icon: '🧯', name: 'Кризис-менеджер', hint: 'Выжить при стрессе ≥ 80%', check: s => s.stress >= 80 && s.day >= 15 },
+    { id: 'broke', icon: '💸', name: 'Банкрот', hint: 'Капитал < -50 000 ₽', check: s => s.capital < -50000 },
+    { id: 'legend', icon: '👑', name: 'Легенда индустрии (Топ 1%)', hint: 'Капитал ≥ 100 000 000 ₽', check: s => s.capital >= 100000000 }
+  ];
+
+  // ===== DOM =====
+  const capitalVal = document.getElementById('capitalVal');
+  const repVal = document.getElementById('r
