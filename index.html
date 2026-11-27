@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MY EMPIRE: Глобальная Карта Захвата</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: -apple-system, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0a0e14;
+    color: #fff;
+  }
+  #app {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ===== HEADER ===== */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    background: rgba(15, 20, 28, 0.97);
+    border-bottom: 1px solid #1e2836;
+    z-index: 1000;
+    flex-shrink: 0;
+    gap: 6px;
+  }
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+  .title {
+    font-size: 0.85rem;
+    font-weight: 800;
+    background: linear-gradient(90deg, #22d3ee, #7c5cff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    white-space: nowrap;
+  }
+  .counter-badge {
+    background: #131a26;
+    border: 1px solid #1e2836;
+    border-radius: 14px;
+    padding: 4px 8px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #22d3ee;
+    white-space: nowrap;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .energy-badge {
+    background: #131a26;
+    border: 1px solid #1e2836;
+    border-radius: 14px;
+    padding: 4px 8px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #ffd966;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+  }
+  .icon-btn {
+    background: #131a26;
+    border: 1px solid #1e2836;
+    border-radius: 10px;
+    color: #fff;
+    width: 34px;
+    height: 34px;
+    font-size: 1rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: 0.15s;
+  }
+  .icon-btn:active {
+    transform: scale(0.9);
+    background: #1e2836;
+  }
+  .icon-btn.clan {
+    width: auto;
+    padding: 0 10px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    gap: 4px;
+  }
+
+  /* ===== MAP ===== */
+  #map {
+    flex: 1;
+    position: relative;
+    z-index: 1;
+    background: #0a0e14;
+    touch-action: pan-x pan-y;
+  }
+  .leaflet-container {
+    background: #0a0e14 !important;
+    font-family: inherit;
+  }
+  /* Убираем копирайты Leaflet */
+  .leaflet-control-attribution { display: none !important; }
+  .leaflet-control-zoom { display: none !important; }
+
+  /* Прицел */
+  .crosshair {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 70px;
+    height: 70px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 500;
+  }
+  .crosshair::before,
+  .crosshair::after {
+    content: '';
+    position: absolute;
+    background: #22d3ee;
+    box-shadow: 0 0 8px #22d3ee, 0 0 16px rgba(34, 211, 238, 0.6);
+  }
+  .crosshair::before {
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 2px;
+    transform: translateY(-50%);
+  }
+  .crosshair::after {
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    transform: translateX(-50%);
+  }
+  .crosshair .dot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    background: #22d3ee;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 12px #22d3ee;
+  }
+  .crosshair .ring {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 54px;
+    height: 54px;
+    border: 1.5px solid rgba(34, 211, 238, 0.5);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  /* ===== MAP CONTROLS ===== */
+  .map-controls {
+    position: absolute;
+    right: 10px;
+    top: 120px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 900;
+  }
+  .map-ctrl {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: rgba(19, 26, 38, 0.95);
+    border: 1px solid #1e2836;
+    color: #fff;
+    font-size: 1.2rem;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+    transition: 0.15s;
+  }
+  .map-ctrl:active {
+    transform: scale(0.92);
+    background: #1e2836;
+  }
+
+  /* ===== CAPTURE BUTTONS ===== */
+  .capture-bar {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 80px;
+    display: flex;
+    gap: 8px;
+    z-index: 900;
+    padding: 0 12px;
+    width: 100%;
+    max-width: 420px;
+    justify-content: center;
+  }
+  .capture-btn {
+    flex: 1;
+    padding: 12px 10px;
+    border-radius: 14px;
+    border: none;
+    font-size: 0.82rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: 0.15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    line-height: 1.15;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  }
+  .capture-btn:active {
+    transform: scale(0.96);
+  }
+  .capture-btn.capture {
+    background: linear-gradient(135deg, #22d3ee, #0891b2);
+    color: #0a0e14;
+  }
+  .capture-btn.mega {
+    background: linear-gradient(135deg, #f5b842, #d99b1f);
+    color: #0a0e14;
+    border: 1.5px solid #ffd966;
+    box-shadow: 0 4px 20px rgba(245, 184, 66, 0.4);
+  }
+  .capture-btn small {
+    font-size: 0.62rem;
+    opacity: 0.85;
+    font-weight: 600;
+  }
+
+  /* ===== PALETTE ===== */
+  .palette {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 10px;
+    display: flex;
+    gap: 6px;
+    background: rgba(15, 20, 28, 0.95);
+    border: 1px solid #1e2836;
+    border-radius: 20px;
+    padding: 8px 10px;
+    backdrop-filter: blur(10px);
+    z-index: 900;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  }
+  .color-dot {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: 0.15s;
+    border: 2px solid transparent;
+  }
+  .color-dot.active {
+    border-color: #fff;
+    transform: scale(1.18);
+    box-shadow: 0 0 12px rgba(255, 255, 255, 0.6);
+  }
+  .color-dot:active {
+    transform: scale(0.88);
+  }
+
+  /* ===== MODAL ===== */
+  .modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.85);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    padding: 20px;
+  }
+  .modal.show { display: flex; }
+  .modal-card {
+    background: #131a26;
+    border-radius: 20px;
+    padding: 22px 20px;
+    max-width: 340px;
+    width: 100%;
+    text-align: center;
+    border: 1px solid #1e2836;
+    animation: pop 0.3s ease;
+  }
+  @keyframes pop {
+    0% { transform: scale(0.85); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .modal-card h3 {
+    font-size: 1.1rem;
+    margin-bottom: 8px;
+    color: #fff;
+  }
+  .modal-card p {
+    color: #b8c4d8;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    margin-bottom: 14px;
+  }
+  .modal-card input {
+    width: 100%;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid #1e2836;
+    background: #0a0e14;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+    outline: none;
+  }
+  .modal-card input:focus { border-color: #22d3ee; }
+  .modal-btn {
+    width: 100%;
+    padding: 13px;
+    border-radius: 12px;
+    border: none;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    margin-bottom: 6px;
+    transition: 0.15s;
+  }
+  .modal-btn:active { transform: scale(0.97); }
+  .modal-btn.primary {
+    background: linear-gradient(135deg, #7c5cff, #5b3fd9);
+    color: #fff;
+  }
+  .modal-btn.secondary {
+    background: #1e2836;
+    color: #8a95a8;
+  }
+
+  /* ===== TOAST ===== */
+  .toast {
+    position: fixed;
+    bottom: 160px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1e2836;
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 20px;
+    font-weight: 600;
+    font-size: 0.78rem;
+    opacity: 0;
+    transition: 0.2s;
+    pointer-events: none;
+    z-index: 2500;
+    white-space: nowrap;
+    max-width: 90%;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    border: 1px solid #2a3648;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Стили попапа Leaflet */
+  .leaflet-popup-content-wrapper {
+    background: #131a26 !important;
+    color: #fff !important;
+    border-radius: 14px !important;
+    border: 1px solid #1e2836 !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6) !important;
+  }
+  .leaflet-popup-tip {
+    background: #131a26 !important;
+    border: 1px solid #1e2836 !important;
+  }
+  .leaflet-popup-content {
+    margin: 10px 14px !important;
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+  .leaflet-popup-content b {
+    color: #22d3ee;
+  }
+  .leaflet-popup-content .tag {
+    color: #f5b842;
+    font-weight: 700;
+  }
+  .leaflet-popup-close-button {
+    color: #8a95a8 !important;
+    font-size: 18px !important;
+    padding: 6px !important;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div class="header-left">
+      <div class="title">MY EMPIRE</div>
+      <div class="counter-badge" id="counterBadge">Баз: 0</div>
+    </div>
+    <div class="header-right">
+      <div class="energy-badge" id="energyBadge">⚡ <span id="energyVal">5</span>/5</div>
+      <button class="icon-btn" id="adsBtn" title="Восстановить энергию">🎬</button>
+      <button class="icon-btn" id="inviteBtn" title="Пригласить друзей">👥</button>
+      <button class="icon-btn clan" id="clanBtn">🚩 <span id="clanLabel">—</span></button>
+    </div>
+  </div>
+
+  <div id="map">
+    <div class="crosshair">
+      <div class="ring"></div>
+      <div class="dot"></div>
+    </div>
+    <div class="map-controls">
+      <button class="map-ctrl" id="zoomInBtn">+</button>
+      <button class="map-ctrl" id="zoomOutBtn">−</button>
+      <button class="map-ctrl" id="locateBtn" style="font-size:1rem;">📍</button>
+    </div>
+    <div class="capture-bar">
+      <button class="capture-btn capture" id="captureBtn">
+        🎯 Захватить
+        <small>1 ⚡</small>
+      </button>
+      <button class="capture-btn mega" id="megaBtn">
+        👑 Мега-зона
+        <small>радиус 1800м</small>
+      </button>
+    </div>
+    <div class="palette" id="palette"></div>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="modal-card">
+    <h3 id="modalTitle">Клан</h3>
+    <p id="modalText">Введите тег клана или города</p>
+    <input type="text" id="modalInput" maxlength="6" placeholder="ТЕГ" />
+    <button class="modal-btn primary" id="modalConfirm">Сохранить</button>
+    <button class="modal-btn secondary" id="modalCancel">Отмена</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+  // =====================================================================
+  // НАСТРОЙКИ
+  // =====================================================================
+  const BOT_USERNAME = 'themyempirebot';
+  const APP_NAME = 'app';
+  const FIREBASE_URL = 'https://pixel-battle-81b48-default-rtdb.europe-west1.firebasedatabase.app';
+  const MAX_ENERGY = 5;
+  const ENERGY_RESTORE_MS = 3 * 60 * 1000; // 3 минуты
+  const COLORS = [
+    '#22d3ee', '#7c5cff', '#f43f5e', '#22c55e', '#f5b842',
+    '#ec4899', '#3b82f6', '#a3e635', '#f97316', '#ffffff'
+  ];
+  // =====================================================================
+
+  // ===== TELEGRAM =====
+  try { window.Telegram?.WebApp?.ready(); window.Telegram?.WebApp?.expand(); } catch(e) {}
+  const tg = window.Telegram?.WebApp;
+  const tgUser = tg?.initDataUnsafe?.user || { first_name: 'Игрок', id: 'guest' };
+  const tgUserId = String(tgUser.id || 'guest');
+  const startParam = tg?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get('startapp') || '';
+
+  function haptic(type) {
+    try {
+      if (!tg?.HapticFeedback) return;
+      if (type === 'light') tg.HapticFeedback.impactOccurred('light');
+      else if (type === 'medium') tg.HapticFeedback.impactOccurred('medium');
+      else if (type === 'heavy') tg.HapticFeedback.impactOccurred('heavy');
+      else if (type === 'success') tg.HapticFeedback.notificationOccurred('success');
+      else if (type === 'error') tg.HapticFeedback.notificationOccurred('error');
+    } catch(e) {}
+  }
+
+  // ===== LOCALSTORAGE =====
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem('me_' + k); return v === null ? d : JSON.parse(v); } catch(e) { return d; } },
+    set(k, v) { try { localStorage.setItem('me_' + k, JSON.stringify(v)); } catch(e) {} }
+  };
+
+  // ===== СОСТОЯНИЕ =====
+  let clanTag = LS.get('clan', '');
+  let energy = LS.get('energy', MAX_ENERGY);
+  let lastEnergyTs = LS.get('energyTs', Date.now());
+  let currentColor = COLORS[0];
+  let zones = {};
+  let map = null;
+  let zoneLayers = {};
+  let energyInterval = null;
+
+  // Если передан start_param — автоматически записываем тег
+  if (startParam && /^[A-Z0-9]{1,6}$/i.test(startParam)) {
+    clanTag = startParam.toUpperCase().slice(0, 6);
+    LS.set('clan', clanTag);
+  }
+  document.getElementById('clanLabel').textContent = clanTag || '—';
+
+  // ===== ТОСТ =====
+  let toastT = null;
+  function toast(msg, dur = 2000) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    if (toastT) clearTimeout(toastT);
+    toastT = setTimeout(() => el.classList.remove('show'), dur);
+  }
+
+  // ===== ЭНЕРГИЯ =====
+  function getEnergy() {
+    const now = Date.now();
+    const elapsed = now - lastEnergyTs;
+    if (energy < MAX_ENERGY && elapsed >= ENERGY_RESTORE_MS) {
+      const gain = Math.floor(elapsed / ENERGY_RESTORE_MS);
+      energy = Math.min(MAX_ENERGY, energy + gain);
+      lastEnergyTs = now - (elapsed % ENERGY_RESTORE_MS);
+      LS.set('energy', energy);
+      LS.set('energyTs', lastEnergyTs);
+    }
+    return energy;
+  }
+  function renderEnergy() {
+    const e = getEnergy();
+    const valEl = document.getElementById('energyVal');
+    valEl.textContent = e;
+    if (e < MAX_ENERGY) {
+      const left = Math.ceil((ENERGY_RESTORE_MS - (Date.now() - lastEnergyTs)) / 1000);
+      const m = Math.floor(left / 60), s = left % 60;
+      valEl.textContent = e + ' (' + m + ':' + String(s).padStart(2, '0') + ')';
+    }
+  }
+  function spendEnergy(n = 1) {
+    const e = getEnergy();
+    if (e < n) { haptic('error'); toast('Недостаточно энергии'); return false; }
+    if (energy === MAX_ENERGY) lastEnergyTs = Date.now();
+    energy -= n;
+    LS.set('energy', energy);
+    LS.set('energyTs', lastEnergyTs);
+    renderEnergy();
+    return true;
+  }
+
+  // ===== ПАЛИТРА =====
+  function renderPalette() {
+    const palette = document.getElementById('palette');
+    palette.innerHTML = '';
+    COLORS.forEach((c, i) => {
+      const d = document.createElement('div');
+      d.className = 'color-dot' + (i === 0 ? ' active' : '');
+      d.style.background = c;
+      d.addEventListener('click', () => {
+        haptic('light');
+        currentColor = c;
+        document.querySelectorAll('.color-dot').forEach(x => x.classList.remove('active'));
+        d.classList.add('active');
+      });
+      palette.appendChild(d);
+    });
+  }
+
+  // ===== КАРТА =====
+  function initMap() {
+    map = L.map('map', {
+      zoomControl: false,
+      attributionControl: false,
+      maxZoom: 19,
+      minZoom: 3,
+      worldCopyJump: true
+    }).setView([55.7558, 37.6173], 12);
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19,
+      subdomains: 'abcd'
+    }).addTo(map);
+
+    // Начальная позиция
+    try {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition((pos) => {
+          map.setView([pos.coords.latitude, pos.coords.longitude], 14);
+        }, () => {}, { timeout: 4000 });
+      }
+    } catch(e) {}
+  }
+
+  // ===== ЗАГРУЗКА / СОХРАНЕНИЕ ЗОН =====
+  function zoneIdFromLatLng(lat, lng) {
+    return lat.toFixed(4).replace('.', '_') + '_' + lng.toFixed(4).replace('.', '_');
+  }
+  function parseZoneId(id) {
+    const parts = id.split('_');
+    if (parts.length < 2) return null;
+    // ID может быть вида "55_7558_37_6173" — склеиваем обратно
+    const joined = parts.join('.');
+    const halves = joined.split('.');
+    // Берём первые 2 числа как lat, последние 2 как lng
+    if (parts.length === 4) {
+      const lat = parseFloat(parts[0] + '.' + parts[1]);
+      const lng = parseFloat(parts[2] + '.' + parts[3]);
+      if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+    }
+    return null;
+  }
+
+  async function loadZones() {
+    try {
+      const res = await fetch(`${FIREBASE_URL}/zones.json`);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      // ВАЖНО: проверка на null / пустую базу
+      if (data && typeof data === 'object') {
+        zones = data;
+      } else {
+        zones = {};
+      }
+    } catch (e) {
+      console.warn('loadZones error:', e.message);
+      zones = {};
+    }
+    renderZones();
+    updateCounter();
+  }
+
+  async function saveZone(zoneId, data) {
+    try {
+      await fetch(`${FIREBASE_URL}/zones/${zoneId}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+    } catch (e) {
+      console.warn('saveZone error:', e.message);
+      toast('Ошибка сохранения');
+    }
+  }
+
+  function updateCounter() {
+    const count = Object.keys(zones).length;
+    document.getElementById('counterBadge').textContent = 'Баз: ' + count;
+  }
+
+  // ===== РЕНДЕР ЗОН =====
+  function renderZones() {
+    if (!map) return;
+    // Удаляем старые слои
+    for (const id in zoneLayers) {
+      try { map.removeLayer(zoneLayers[id]); } catch(e) {}
+    }
+    zoneLayers = {};
+
+    for (const id in zones) {
+      const z = zones[id];
+      if (!z || typeof z !== 'object') continue;
+      const lat = parseFloat(z.lat);
+      const lng = parseFloat(z.lng);
+      const radius = parseFloat(z.radius) || 450;
+      if (isNaN(lat) || isNaN(lng)) continue;
+
+      const isMega = radius > 1000;
+      const circle = L.circle([lat, lng], {
+        radius: radius,
+        color: isMega ? '#ffd966' : (z.color || '#22d3ee'),
+        fillColor: z.color || '#22d3ee',
+        fillOpacity: 0.35,
+        weight: isMega ? 3 : 2,
+        opacity: 0.9
+      });
+      circle.bindPopup(
+        `<b>${escapeHtml(z.name || 'Игрок')}</b><br>` +
+        (z.tag ? `<span class="tag">[${escapeHtml(z.tag)}]</span><br>` : '') +
+        `Радиус: ${Math.round(radius)}м`
+      );
+      circle.addTo(map);
+      zoneLayers[id] = circle;
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  // ===== ЗАХВАТ =====
+  async function capture(mega) {
+    const center = map.getCenter();
+    const lat = parseFloat(center.lat.toFixed(4));
+    const lng = parseFloat(center.lng.toFixed(4));
+    const zoneId = zoneIdFromLatLng(lat, lng);
+    const radius = mega ? 1800 : 450;
+    const cost = mega ? 3 : 1;
+
+    if (!spendEnergy(cost)) return;
+    haptic('medium');
+
+    const zoneData = {
+      lat: lat,
+      lng: lng,
+      radius: radius,
+      color: mega ? '#ffd966' : currentColor,
+      name: tgUser.first_name || 'Игрок',
+      tag: clanTag || '',
+      userId: tgUserId,
+      ts: Date.now()
+    };
+
+    await saveZone(zoneId, zoneData);
+    zones[zoneId] = zoneData;
+    renderZones();
+    updateCounter();
+
+    if (mega) {
+      toa
