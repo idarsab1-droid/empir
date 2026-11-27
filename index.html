@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>The My Empire — кибер-стратегия</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body { background: #0b0f1a; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 6px; }
+    #app { width: 100%; max-width: 520px; height: 98vh; max-height: 900px; background: #0f1422; border-radius: 28px; box-shadow: 0 0 40px rgba(0, 255, 255, 0.15), 0 0 0 1px rgba(0, 255, 255, 0.2); display: flex; flex-direction: column; overflow: hidden; }
+    .header { padding: 14px 16px 8px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid rgba(0, 255, 255, 0.15); background: rgba(10, 18, 30, 0.9); z-index: 10; }
+    .top-row { display: flex; justify-content: space-between; align-items: center; }
+    .player-name { color: #7df9ff; font-weight: 600; font-size: 1.05rem; text-shadow: 0 0 12px #00e0ff66; display: flex; align-items: center; gap: 6px; }
+    .sound-btn { background: #1a2335; border: 1px solid #2f4b6e; color: #8ac4ff; width: 40px; height: 40px; border-radius: 50%; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 0 10px #1e3a5f; }
+    .sound-btn:active { transform: scale(0.92); }
+    .resources { display: flex; gap: 12px; }
+    .res { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 1.05rem; padding: 8px 10px; border-radius: 40px; border: 1px solid #2e4a6b; background: #121b2b; }
+    .res.gold { color: #ffd966; border-color: #a7862e; }
+    .res.energy { color: #7df9ff; border-color: #1f8a9c; }
+    .tab-content { flex: 1; display: none; flex-direction: column; overflow-y: auto; padding: 10px 12px; }
+    .tab-content.active { display: flex; }
+    .map-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 4px; }
+    .map-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; width: 100%; max-width: 440px; aspect-ratio: 1 / 1; }
+    .cell { aspect-ratio: 1 / 1; border-radius: 12px; background: #101a28; border: 1.5px solid #1e3852; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 700; color: #6d8fb0; transition: 0.1s; cursor: pointer; box-shadow: inset 0 0 8px #00000088; padding: 2px; line-height: 1; }
+    .cell.capital { background: #113244; border: 2px solid #00e0ff; color: #b5ffff; box-shadow: 0 0 15px #00ccff99; }
+    .cell.tower { background: #1b2f40; border-color: #2f95b5; color: #8ae2ff; box-shadow: 0 0 10px #1e90ff66; }
+    .cell.enemy { background: #2d1420; border-color: #b34f6b; color: #ff9eb5; box-shadow: 0 0 10px #ff2d5e55; }
+    .cell:active { transform: scale(0.94); filter: brightness(1.3); }
+    .cell small { font-size: 0.55rem; opacity: 0.8; font-weight: 400; margin-top: 2px; }
+    .bottom-nav { display: flex; background: #0b111e; border-top: 1px solid #1e3852; padding: 6px; gap: 4px; z-index: 10; }
+    .nav-btn { flex: 1; background: transparent; border: 1px solid transparent; color: #6b8dad; font-weight: 600; font-size: 0.8rem; padding: 8px 2px; border-radius: 14px; transition: 0.2s; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+    .nav-btn.active { background: #16273b; color: #b3f0ff; border-color: #2f6b9e; box-shadow: 0 0 14px #1e90ff44; }
+    .nav-btn .icon { font-size: 1.2rem; }
+    .upgrade-card { background: #111c2b; border: 1px solid #1e3b57; border-radius: 18px; padding: 12px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .upgrade-info h4 { color: #cbe9ff; font-size: 0.95rem; margin-bottom: 2px; }
+    .upgrade-info p { color: #7f9bb8; font-size: 0.75rem; }
+    .upg-btn { background: #1e3b5c; border: 1px solid #3e7fb0; color: #d0f0ff; font-weight: 700; padding: 8px 12px; border-radius: 30px; font-size: 0.8rem; cursor: pointer; white-space: nowrap; }
+    .upg-btn:active { transform: scale(0.94); background: #29527a; }
+    .leader-row { display: flex; align-items: center; background: #101d2b; border-radius: 14px; padding: 10px 14px; margin-bottom: 6px; border-left: 4px solid #2e6b9e; }
+    .leader-row.me { background: #142b3f; border-left-color: #00e0ff; box-shadow: 0 0 14px #00ccff33; }
+    .leader-rank { font-weight: 800; width: 30px; color: #7da5c9; }
+    .leader-name { flex: 1; color: #ddf4ff; font-weight: 500; font-size: 0.9rem; }
+    .leader-score { font-weight: 700; color: #9ad9ff; }
+    .challenge-btn { background: linear-gradient(145deg, #ff3d7f, #b01e5e); border: 1px solid #ff9bc0; color: white; font-weight: 800; font-size: 1rem; padding: 14px; border-radius: 40px; margin: 10px 0; box-shadow: 0 0 24px #ff2d7a99; cursor: pointer; text-align: center; }
+    .challenge-btn:active { transform: scale(0.97); }
+    .progress-label { display: flex; justify-content: space-between; font-size: 0.75rem; color: #9bb8d6; margin-bottom: 4px; }
+    .progress-bg { width: 100%; height: 10px; background: #0b1320; border-radius: 20px; overflow: hidden; border: 1px solid #1b3852; margin-bottom: 14px; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #00b4ff, #7df9ff); border-radius: 20px; box-shadow: 0 0 12px #00e0ff; }
+    .toast { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); background: #1e3348; color: #cbefff; padding: 10px 20px; border-radius: 30px; font-weight: 600; box-shadow: 0 0 24px #00b4ff; z-index: 100; opacity: 0; transition: opacity 0.2s; pointer-events: none; font-size: 0.85rem; white-space: nowrap; }
+    .toast.show { opacity: 1; }
+    .modal { position: fixed; inset: 0; background: #000000bb; backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 200; padding: 20px; }
+    .modal.show { display: flex; }
+    .modal-card { background: #0f1b2b; border: 2px solid #2a6fa0; border-radius: 28px; padding: 24px 20px; max-width: 360px; width: 100%; box-shadow: 0 0 40px #0077ff88; text-align: center; }
+    .modal-card h3 { color: #a7e0ff; margin-bottom: 16px; font-size: 1.3rem; }
+    .modal-card p { color: #8daac8; margin-bottom: 20px; font-size: 0.9rem; line-height: 1.4; }
+    .modal-actions { display: flex; gap: 8px; }
+    .modal-btn { flex: 1; padding: 12px; border-radius: 30px; border: none; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+    .modal-btn.primary { background: #1e90ff; color: white; box-shadow: 0 0 16px #1e90ff; }
+    .modal-btn.secondary { background: #1e2b3c; color: #9ec7e8; border: 1px solid #2d587a; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div class="top-row">
+      <div class="player-name">👑 <span id="playerName">Император</span></div>
+      <button class="sound-btn" id="soundToggle">🔊</button>
+    </div>
+    <div class="resources">
+      <div class="res gold" id="goldDisplay">🪙 0</div>
+      <div class="res energy" id="energyDisplay">⚡ 0</div>
+    </div>
+  </div>
+
+  <div class="tab-content active" id="tabMap">
+    <div class="map-wrap">
+      <div class="map-grid" id="mapGrid"></div>
+    </div>
+  </div>
+
+  <div class="tab-content" id="tabEmpire">
+    <div class="progress-label"><span>🏰 Уровень столицы</span><span id="capitalLevelLabel">1</span></div>
+    <div class="progress-bg"><div class="progress-fill" id="capitalProgressBar" style="width: 0%;"></div></div>
+    <div class="upgrade-card">
+      <div class="upgrade-info"><h4>🏛️ Столица</h4><p id="capitalUpgradeDesc">Доход +2 🪙/сек</p></div>
+      <button class="upg-btn" id="upgradeCapitalBtn">Улучшить (200 🪙)</button>
+    </div>
+    <div class="upgrade-card">
+      <div class="upgrade-info"><h4>🗼 Башня (всего: <span id="towerCount">0</span>)</h4><p>Каждая башня +0.5 🪙/сек</p></div>
+      <button class="upg-btn" id="upgradeTowerBtn">Построить (100 🪙)</button>
+    </div>
+    <div class="upgrade-card">
+      <div class="upgrade-info"><h4>⚡ Энергосеть</h4><p id="energyUpgradeDesc">Бонус энергии +1/сек</p></div>
+      <button class="upg-btn" id="upgradeEnergyBtn">Улучшить (150 🪙)</button>
+    </div>
+    <div class="challenge-btn" id="challengeBtn1">🤝 Бросить вызов другу</div>
+  </div>
+
+  <div class="tab-content" id="tabTop">
+    <div id="leaderboardList"></div>
+    <div class="challenge-btn" id="challengeBtn2">🤝 Бросить вызов другу</div>
+  </div>
+
+  <div class="bottom-nav">
+    <button class="nav-btn active" data-tab="tabMap"><span class="icon">🗺️</span>Карта</button>
+    <button class="nav-btn" data-tab="tabEmpire"><span class="icon">🏛️</span>Империя</button>
+    <button class="nav-btn" data-tab="tabTop"><span class="icon">🏆</span>Топ</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="challengeModal">
+  <div class="modal-card">
+    <h3>⚔️ Бросить вызов</h3>
+    <p>Отправь другу ссылку на игру — пусть попробует захватить твою империю!</p>
+    <div class="modal-actions">
+      <button class="modal-btn primary" id="shareTgBtn">В Telegram</button>
+      <button class="modal-btn secondary" id="closeModalBtn">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ========== 1. ПЕРВЫМ ДЕЛОМ ПРИВЯЗЫВАЕМ ОБРАБОТЧИКИ ИНТЕРФЕЙСА ==========
+  (function attachUIHandlers() {
+    // Переключение вкладок
+    const navBtns = document.querySelectorAll('.nav-btn');
+    const tabContents = document.querySelectorAll('.tab-content');
+    navBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        playClick();
+        const tabId = btn.dataset.tab;
+        navBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        tabContents.forEach(tc => tc.classList.remove('active'));
+        const tabEl = document.getElementById(tabId);
+        if (tabEl) tabEl.classList.add('active');
+        if (tabId === 'tabTop') renderLeaderboard();
+        if (tabId === 'tabEmpire') renderUpgrades();
+      });
+    });
+
+    // Кнопка звука
+    const soundBtn = document.getElementById('soundToggle');
+    if (soundBtn) {
+      soundBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+        if (soundEnabled) playClick();
+      });
+    }
+
+    // Кнопки вызова друга
+    const openModal = () => { playClick(); document.getElementById('challengeModal').classList.add('show'); };
+    document.getElementById('challengeBtn1')?.addEventListener('click', openModal);
+    document.getElementById('challengeBtn2')?.addEventListener('click', openModal);
+    document.getElementById('closeModalBtn')?.addEventListener('click', () => {
+      playClick();
+      document.getElementById('challengeModal').classList.remove('show');
+    });
+    document.getElementById('shareTgBtn')?.addEventListener('click', () => {
+      playClick();
+      try {
+        if (window.Telegram?.WebApp?.switchInlineQuery) {
+          window.Telegram.WebApp.switchInlineQuery('Присоединяйся к The My Empire!', ['users', 'groups']);
+        } else {
+          const text = encodeURIComponent('⚔️ Брось мне вызов в The My Empire!');
+          window.open(`https://t.me/share/url?url=${encodeURIComponent('https://t.me')}&text=${text}`, '_blank');
+        }
+      } catch (e) {}
+      document.getElementById('challengeModal').classList.remove('show');
+    });
+    document.getElementById('challengeModal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'challengeModal') e.target.classList.remove('show');
+    });
+  })();
+
+  // ========== 2. ЗВУК (Web Audio API) ==========
+  let soundEnabled = true;
+  let audioCtx = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      } catch (e) {}
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playTone(freq, duration = 0.08, type = 'sine', vol = 0.08) {
+    if (!soundEnabled) return;
+    try {
+      initAudio();
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  function playClick() { playTone(520, 0.05, 'square', 0.06); }
+  function playCapture() { playTone(680, 0.06, 'sawtooth', 0.1); setTimeout(() => playTone(980, 0.1, 'sine', 0.1), 50); }
+  function playUpgrade() { playTone(760, 0.08, 'triangle', 0.1); setTimeout(() => playTone(1150, 0.12, 'sine', 0.1), 60); }
+  function playError() { playTone(240, 0.12, 'sawtooth', 0.05); }
+
+  // ========== 3. ИНИЦИАЛИЗАЦИЯ TELEGRAM ==========
+  let playerName = 'Император';
+  try {
+    if (window.Telegram?.WebApp) {
+      const tg = window.Telegram.WebApp;
+      tg.expand();
+      tg.ready();
+      if (tg.initDataUnsafe?.user?.first_name) {
+        playerName = tg.initDataUnsafe.user.first_name;
+      } else if (tg.initDataUnsafe?.user?.username) {
+        playerName = tg.initDataUnsafe.user.username;
+      }
+    }
+  } catch (e) {}
+  document.getElementById('playerName').textContent = playerName;
+
+  // ========== 4. СОСТОЯНИЕ ИГРЫ ==========
+  const GRID_SIZE = 6;
+  const STORAGE_KEY = 'myEmpireGameV2';
+  let grid = [];
+  let gold = 150;
+  let energy = 80;
+  let capitalLevel = 1;
+  let towersBuilt = 0;
+  let energyLevel = 1;
+
+  function generateGrid() {
+    const g = [];
+    for (let r = 0; r < GRID_SIZE; r++) {
+      const row = [];
+      for (let c = 0; c < GRID_SIZE; c++) row.push({ type: 'neutral', owner: null });
+      g.push(row);
+    }
+    g[2][2] = { type: 'capital', owner: 'player', level: 1 };
+    g[0][0] = { type: 'enemy', owner: 'enemy1' };
+    g[0][5] = { type: 'enemy', owner: 'enemy2' };
+    g[5][0] = { type: 'enemy', owner: 'enemy3' };
+    g[5][5] = { type: 'enemy', owner: 'enemy4' };
+    return g;
+  }
+
+  function loadGame() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const d = JSON.parse(saved);
+        grid = d.grid || generateGrid();
+        gold = typeof d.gold === 'number' ? d.gold : 150;
+        energy = typeof d.energy === 'number' ? d.energy : 80;
+        capitalLevel = d.capitalLevel || 1;
+        towersBuilt = d.towersBuilt || 0;
+        energyLevel = d.energyLevel || 1;
+        // Проверка, что столица на месте
+        const hasCapital = grid.some(row => row.some(cell => cell.type === 'capital' && cell.owner === 'player'));
+        if (!hasCapital) throw new Error('no capital');
+        return;
+      }
+    } catch (e) { /* fallback */ }
+    grid = generateGrid();
+    gold = 150;
+    energy = 80;
+    capitalLevel = 1;
+    towersBuilt = 0;
+    energyLevel = 1;
+  }
+
+  function saveGame() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ grid, gold, energy, capitalLevel, towersBuilt, energyLevel }));
+    } catch (e) {}
+  }
+
+  // ========== 5. ЭКОНОМИКА ==========
+  function getGoldPerSecond() {
+    let inc = 2 + (capitalLevel - 1) * 1.5 + towersBuilt * 0.5;
+    for (let r = 0; r < GRID_SIZE; r++) for (let c = 0; c < GRID_SIZE; c++) {
+      const cell = grid[r][c];
+      if (cell.owner === 'player' && cell.type !== 'capital') inc += 0.4;
+    }
+    return Math.round(inc * 10) / 10;
+  }
+
+  function getEnergyPerSecond() {
+    return Math.round((1 + (energyLevel - 1) * 0.8) * 10) / 10;
+  }
+
+  // ========== 6. UI РЕНДЕРИНГ ==========
+  const goldDisplay = document.getElementById('goldDisplay');
+  const energyDisplay = document.getElementById('energyDisplay');
+  const mapGrid = document.getElementById('mapGrid');
+  const capitalLevelLabel = document.getElementById('capitalLevelLabel');
+  const capitalProgressBar = document.getElementById('capitalProgressBar');
+  const capitalUpgradeDesc = document.getElementById('capitalUpgradeDesc');
+  const towerCountSpan = document.getElementById('towerCount');
+  const energyUpgradeDesc = document.getElementById('energyUpgradeDesc');
+  const toastEl = document.getElementById('toast');
+  let toastTimeout = null;
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    if (toastTimeout) clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => toastEl.classList.remove('show'), 1500);
+  }
+
+  function renderResources() {
+    goldDisplay.textContent = `🪙 ${Math.floor(gold)}`;
+    energyDisplay.textContent = `⚡ ${Math.floor(energy)}`;
+  }
+
+  function renderMap() {
+    mapGrid.innerHTML = '';
+    for (let r = 0; r < GRID_SIZE; r++) {
+      for (let c = 0; c < GRID_SIZE; c++) {
+        const cell = grid[r][c];
+        const el = document.createElement('div');
+        el.className = 'cell';
+        if (cell.owner === 'player' && cell.type === 'capital') el.classList.add('capital');
+        else if (cell.owner === 'player') el.classList.add('tower');
+        else if (cell.owner && cell.owner.startsWith('enemy')) el.classList.add('enemy');
+        if (cell.type === 'capital') el.innerHTML = '🏛️<small>столица</small>';
+        else if (cell.owner === 'player') el.innerHTML = '🏰<small>твоя</small>';
+        else if (cell.owner && cell.owner.startsWith('enemy')) el.innerHTML = '⚔️<small>враг</small>';
+        else el.innerHTML = '⬜<small>нейтр.</small>';
+        el.addEventListener('click', () => handleCellClick(r, c));
+        mapGrid.appendChild(el);
+      }
+    }
+  }
+
+  function renderUpgrades() {
+    capitalLevelLabel.textContent = capitalLevel;
+    capitalProgressBar.style.width = Math.min(100, ((capitalLevel - 1) / 9) * 100) + '%';
+    capitalUpgradeDesc.textContent = `Доход +2 🪙/сек (ур. ${capitalLevel})`;
+    towerCountSpan.textContent = towersBuilt;
+    energyUpgradeDesc.textContent = `Бонус энергии +${getEnergyPerSecond().toFixed(1)}/сек`;
+  }
+
+  function renderLeaderboard() {
+    const list = document.getElementById('leaderboardList');
+    const playerPower = Math.floor(getGoldPerSecond() * 100 + capitalLevel * 50 + towersBuilt * 20);
+    const opponents = [
+      { name: '👾 Кибер-Хан', power: 1250 },
+      { name: '🌑 Тёмный Лорд', power: 980 },
+      { name: '🔮 Нео-Маг', power: 760 },
+      { name: '⚙️ Механик', power: 540 },
+      { name: '💠 Кристалл', power: 320 }
+    ];
+    const all = [...opponents, { name: `👑 ${playerName} (Вы)`, power: playerPower, me: true }];
+    all.sort((a, b) => b.power - a.power);
+    list.innerHTML = all.map((item, idx) => `
+      <div class="leader-row ${item.me ? 'me' : ''}">
+        <div class="leader-rank">#${idx + 1}</div>
+        <div class="leader-name">${item.name}</div>
+        <div class="leader-score">${item.power}</div>
+      </div>`).join('');
+  }
+
+  function updateUI() {
+    renderResources();
+    renderMap();
+    renderUpgrades();
+    renderLeaderboard();
+  }
+
+  // ========== 7. ЗАХВАТ КЛЕТОК ==========
+  function isAdjacentToPlayer(r, c) {
+    const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+    for (const [dr, dc] of dirs) {
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE) {
+        if (grid[nr][nc].owner === 'player') return true;
+      }
+    }
+    return false;
+  }
+
+  function handleCellClick(r, c) {
+    playClick();
+    const cell = grid[r][c];
+    if (cell.owner === 'player') { showToast('Уже ваша территория'); return; }
+    if (!isAdjacentToPlayer(r, c)) { playError(); showToast('Нужно захватывать соседние клетки!'); return; }
+
+    const isEnemy = cell.owner && cell.owner.startsWith('enemy');
+    co
