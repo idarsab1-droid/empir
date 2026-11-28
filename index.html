@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>ЖИВАЯ ЛЕНТА</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,'SF Pro Display','Segoe UI',system-ui,sans-serif;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;min-height:100%;background:#0e1621;color:#fff;overflow-x:hidden}
+body{display:flex;justify-content:center}
+#app{width:100%;max-width:480px;min-height:100vh;background:#0e1621;display:flex;flex-direction:column;position:relative}
+
+/* ===== HEADER ===== */
+.header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:#17212b;border-bottom:1px solid #242f3d;position:sticky;top:0;z-index:50;gap:8px}
+.header-left{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.title{font-size:1rem;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.3px}
+.status{display:flex;align-items:center;gap:5px;font-size:.7rem;font-weight:600;color:#7d8b99}
+.status .dot{width:8px;height:8px;border-radius:50%;background:#7d8b99;transition:.3s;flex-shrink:0}
+.status .dot.online{background:#4fae4e;box-shadow:0 0 8px #4fae4e}
+.status .dot.offline{background:#e53935;box-shadow:0 0 8px #e53935}
+.status .dot.loading{background:#f0b429;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.icon-btn{background:#232e3c;border:1px solid #2e3d4d;color:#fff;padding:8px 12px;border-radius:10px;font-size:.78rem;font-weight:700;cursor:pointer;white-space:nowrap;transition:.15s;display:flex;align-items:center;gap:4px}
+.icon-btn:active{transform:scale(.95);background:#2e3d4d}
+
+/* ===== CREATE POST ===== */
+.composer{background:#17212b;border-radius:14px;padding:12px;margin:12px 12px 6px;border:1px solid #242f3d}
+.composer-top{display:flex;gap:6px;margin-bottom:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.composer-top::-webkit-scrollbar{display:none}
+.tag-chip{background:#232e3c;border:1px solid #2e3d4d;color:#8ea7c0;font-size:.72rem;font-weight:600;padding:6px 10px;border-radius:20px;cursor:pointer;white-space:nowrap;transition:.15s;flex-shrink:0}
+.tag-chip.active{background:#3d7dca;border-color:#3d7dca;color:#fff;box-shadow:0 0 10px rgba(61,125,202,.5)}
+.tag-chip:active{transform:scale(.95)}
+.composer textarea{width:100%;min-height:60px;max-height:120px;background:#0e1621;border:1px solid #242f3d;border-radius:10px;padding:10px;color:#fff;font-size:.88rem;resize:none;outline:none;font-family:inherit;line-height:1.4;transition:.15s}
+.composer textarea:focus{border-color:#3d7dca}
+.composer-footer{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px}
+.char-counter{font-size:.7rem;color:#7d8b99;font-weight:600}
+.char-counter.warn{color:#f0b429}
+.char-counter.danger{color:#e53935}
+.submit-btn{background:linear-gradient(135deg,#3d7dca,#2b5d9e);border:none;color:#fff;padding:10px 20px;border-radius:10px;font-weight:700;font-size:.85rem;cursor:pointer;transition:.15s;box-shadow:0 2px 10px rgba(61,125,202,.4)}
+.submit-btn:active{transform:scale(.96);opacity:.9}
+.submit-btn:disabled{opacity:.5;pointer-events:none}
+
+/* ===== FEED ===== */
+.feed{padding:6px 12px 20px;flex:1}
+.empty-state{text-align:center;padding:60px 20px;color:#7d8b99}
+.empty-state .emoji{font-size:3rem;margin-bottom:12px;opacity:.6}
+.empty-state .text{font-size:.9rem;line-height:1.5}
+.post{background:#17212b;border:1px solid #242f3d;border-radius:14px;padding:12px;margin-bottom:10px;animation:slideIn .3s ease}
+@keyframes slideIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.post-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.avatar{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.95rem;color:#fff;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.post-meta{flex:1;min-width:0}
+.post-author{font-size:.88rem;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.post-time{font-size:.68rem;color:#7d8b99;margin-top:1px}
+.post-tag{display:inline-block;font-size:.62rem;font-weight:700;padding:3px 8px;border-radius:12px;margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px}
+.post-text{font-size:.88rem;color:#d6e0ea;line-height:1.5;word-wrap:break-word;white-space:pre-wrap;margin-bottom:10px}
+.post-footer{display:flex;align-items:center;justify-content:flex-end}
+.like-btn{background:#232e3c;border:1px solid #2e3d4d;color:#8ea7c0;padding:6px 14px;border-radius:20px;font-size:.8rem;font-weight:700;cursor:pointer;transition:.15s;display:flex;align-items:center;gap:5px}
+.like-btn:active{transform:scale(.94)}
+.like-btn.liked{background:rgba(229,57,53,.15);border-color:#e53935;color:#ff6b6b}
+.like-btn .heart{font-size:.95rem;transition:.2s}
+
+/* ===== TOAST ===== */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#232e3c;color:#fff;padding:10px 18px;border-radius:20px;font-weight:600;font-size:.8rem;opacity:0;transition:.25s;pointer-events:none;z-index:200;white-space:nowrap;max-width:90%;box-shadow:0 4px 20px rgba(0,0,0,.6);border:1px solid #2e3d4d}
+.toast.show{opacity:1}
+
+/* ===== TAG COLORS ===== */
+.tag-thoughts{background:rgba(124,92,255,.2);color:#b8a4ff}
+.tag-communication{background:rgba(34,211,238,.2);color:#7ee9f8}
+.tag-ads{background:rgba(245,184,66,.2);color:#ffd966}
+.tag-question{background:rgba(34,197,94,.2);color:#7dffa8}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div class="header-left">
+      <div class="title">ЖИВАЯ ЛЕНТА</div>
+      <div class="status">
+        <span class="dot loading" id="statusDot"></span>
+        <span id="statusText">Подключение...</span>
+      </div>
+    </div>
+    <button class="icon-btn" id="inviteBtn">👥 Позвать</button>
+  </div>
+
+  <div class="composer">
+    <div class="composer-top" id="tagsRow"></div>
+    <textarea id="postText" maxlength="200" placeholder="Поделись мыслью..."></textarea>
+    <div class="composer-footer">
+      <span class="char-counter" id="charCounter">0 / 200</span>
+      <button class="submit-btn" id="submitBtn" disabled>Опубликовать</button>
+    </div>
+  </div>
+
+  <div class="feed" id="feed">
+    <div class="empty-state" id="emptyState">
+      <div class="emoji">📭</div>
+      <div class="text">Здесь пока тихо...<br>Стань первым, кто напишет!</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+  const FIREBASE_URL = 'https://pixel-battle-81b48-default-rtdb.europe-west1.firebasedatabase.app';
+  const POLL_INTERVAL = 3000;
+  const MAX_LEN = 200;
+
+  // ===== TELEGRAM =====
+  try { window.Telegram?.WebApp?.ready(); window.Telegram?.WebApp?.expand(); } catch(e) {}
+  const tg = window.Telegram?.WebApp;
+  const tgUser = tg?.initDataUnsafe?.user || null;
+  const userName = tgUser?.first_name || 'Аноним';
+
+  function haptic(type) {
+    try {
+      if (!tg?.HapticFeedback) return;
+      if (type === 'light') tg.HapticFeedback.impactOccurred('light');
+      else if (type === 'medium') tg.HapticFeedback.impactOccurred('medium');
+      else if (type === 'success') tg.HapticFeedback.notificationOccurred('success');
+      else if (type === 'error') tg.HapticFeedback.notificationOccurred('error');
+    } catch(e) {}
+  }
+
+  // ===== LOCALSTORAGE =====
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem('lw_' + k); return v === null ? d : JSON.parse(v); } catch(e) { return d; } },
+    set(k, v) { try { localStorage.setItem('lw_' + k, JSON.stringify(v)); } catch(e) {} }
+  };
+
+  // ===== ТЕГИ =====
+  const TAGS = [
+    { id: 'Мысли', cls: 'tag-thoughts' },
+    { id: 'Ищу общение', cls: 'tag-communication' },
+    { id: 'Реклама канала', cls: 'tag-ads' },
+    { id: 'Вопрос', cls: 'tag-question' }
+  ];
+  let selectedTag = TAGS[0].id;
+
+  // ===== ФИЛЬТР МАТА =====
+  const BAD_WORDS = ['хуй', 'пизд', 'бляд', 'еба', 'сука', 'ебан', 'мудак', 'говн', 'дерьм', 'долбо', 'пидор', 'гандон', 'залуп'];
+  function hasBadWords(text) {
+    const lower = text.toLowerCase().replace(/[ё]/g, 'е');
+    return BAD_WORDS.some(w => lower.includes(w));
+  }
+  function censorText(text) {
+    let result = text;
+    BAD_WORDS.forEach(w => {
+      const re = new RegExp(w + '[а-я]*', 'gi');
+      result = result.replace(re, m => m[0] + '*'.repeat(Math.max(1, m.length - 1)));
+    });
+    return result;
+  }
+
+  // ===== DOM =====
+  const feedEl = document.getElementById('feed');
+  const emptyEl = document.getElementById('emptyState');
+  const textEl = document.getElementById('postText');
+  const charEl = document.getElementById('charCounter');
+  const submitBtn = document.getElementById('submitBtn');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const tagsRow = document.getElementById('tagsRow');
+  const toastEl = document.getElementById('toast');
+  let toastT = null;
+
+  function toast(msg, dur = 2000) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    if (toastT) clearTimeout(toastT);
+    toastT = setTimeout(() => toastEl.classList.remove('show'), dur);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  // ===== ЦВЕТ АВАТАРА =====
+  function avatarColor(name) {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    const colors = ['#7c5cff', '#22d3ee', '#f43f5e', '#22c55e', '#f5b842', '#ec4899', '#3b82f6', '#a3e635', '#f97316', '#8b5cf6'];
+    return colors[Math.abs(hash) % colors.length];
+  }
+
+  // ===== ВРЕМЯ =====
+  function timeAgo(ts) {
+    if (!ts) return '';
+    const diff = Math.floor((Date.now() - ts) / 1000);
+    if (diff < 10) return 'только что';
+    if (diff < 60) return diff + ' сек назад';
+    const mins = Math.floor(diff / 60);
+    if (mins < 60) return mins + ' мин назад';
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return hrs + ' ч назад';
+    const days = Math.floor(hrs / 24);
+    if (days < 7) return days + ' дн назад';
+    const d = new Date(ts);
+    return d.getDate() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear();
+  }
+
+  // ===== РЕНДЕР ТЕГОВ =====
+  function renderTags() {
+    tagsRow.innerHTML = '';
+    TAGS.forEach(t => {
+      const chip = document.createElement('div');
+      chip.className = 'tag-chip' + (t.id === selectedTag ? ' active' : '');
+      chip.textContent = t.id;
+      chip.addEventListener('click', () => {
+        haptic('light');
+        selectedTag = t.id;
+        renderTags();
+      });
+      tagsRow.appendChild(chip);
+    });
+  }
+
+  // ===== СТАТУС =====
+  function setStatus(state, text) {
+    statusDot.className = 'dot ' + state;
+    statusText.textContent = text;
+  }
+
+  // ===== РЕНДЕР ЛЕНТЫ =====
+  let allPosts = [];
+
+  function renderFeed() {
+    if (!allPosts.length) {
+      feedEl.innerHTML = '';
+      feedEl.appendChild(emptyEl);
+      emptyEl.style.display = 'block';
+      return;
+    }
+    emptyEl.style.display = 'none';
+
+    const likedIds = LS.get('liked', []);
+    const html = allPosts.map(p => {
+      const tagInfo = TAGS.find(t => t.id === p.tag) || TAGS[0];
+      const liked = likedIds.includes(p.id);
+      const initial = (p.author || 'А').charAt(0).toUpperCase();
+      const color = avatarColor(p.author || 'A');
+      return `<div class="post" data-id="${p.id}">
+        <div class="post-head">
+          <div class="avatar" style="background:${color}">${escapeHtml(initial)}</div>
+          <div class="post-meta">
+            <div class="post-author">${escapeHtml(p.author || 'Аноним')}</div>
+            <div class="post-time">${timeAgo(p.time)}</div>
+          </div>
+        </div>
+        <span class="post-tag ${tagInfo.cls}">${escapeHtml(p.tag || 'Мысли')}</span>
+        <div class="post-text">${escapeHtml(p.text || '')}</div>
+        <div class="post-footer">
+          <button class="like-btn${liked ? ' liked' : ''}" data-id="${p.id}">
+            <span class="heart">${liked ? '❤️' : '🤍'}</span> ${p.likes || 0}
+          </button>
+        </div>
+      </div>`;
+    }).join('');
+
+    feedEl.innerHTML = html;
+
+    feedEl.querySelectorAll('.like-btn').forEach(btn => {
+      btn.addEventListener('click', () => onLike(btn.dataset.id));
+    });
+  }
+
+  // ===== ЛАЙК =====
+  async function onLike(postId) {
+    haptic('light');
+    const likedIds = LS.get('liked', []);
+    if (likedIds.includes(postId)) {
+      toast('Вы уже лайкнули этот пост');
+      return;
+    }
+    const post = allPosts.find(p => p.id === postId);
+    if (!post) return;
+    const newLikes = (post.likes || 0) + 1;
+    post.likes = newLikes;
+    likedIds.push(postId);
+    LS.set('liked', likedIds);
+    renderFeed();
+
+    try {
+      await fetch(`${FIREBASE_URL}/posts/${postId}.json`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ likes: newLikes })
+      });
+      haptic('success');
+    } catch (e) {
+      console.warn('like error:', e.message);
+    }
+  }
+
+  // ===== ЗАГРУЗКА ПОСТОВ =====
+  async function loadPosts() {
+    try {
+      const res = await fetch(`${FIREBASE_URL}/posts.json`);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+
+      if (data && typeof data === 'object') {
+        allPosts = Object.entries(data).map(([id, p]) => ({
+          id: id,
+          author: (p && p.author) || 'Аноним',
+          tag: (p && p.tag) || 'Мысли',
+          text: (p && p.text) || '',
+          likes: (p && typeof p.likes === 'number') ? p.likes : 0,
+          time: (p && p.time) || 0
+        }));
+        allPosts.sort((a, b) => (b.time || 0) - (a.time || 0));
+      } else {
+        allPosts = [];
+      }
+
+      renderFeed();
+      setStatus('online', 'Онлайн · ' + allPosts.length + ' постов');
+    } catch (e) {
+      console.warn('load error:', e.message);
+      setStatus('offline', 'Ошибка базы');
+      if (!allPosts.length) renderFeed();
+    }
+  }
+
+  // ===== ОТПРАВКА ПОСТА =====
+  async function submitPost() {
+    const rawText = textEl.value.trim();
+    if (!rawText) {
+      toast('Введите текст поста');
+      haptic('error');
+      return;
+    }
+    if (rawText.length > MAX_LEN) {
+      toast('Слишком длинный пост');
+      haptic('error');
+      return;
+    }
+    if (hasBadWords(rawText)) {
+      toast('Пожалуйста, без нецензурной лексики');
+      haptic('error');
+      return;
+    }
+
+    const text = censorText(rawText);
+    haptic('medium');
+    submitBtn.disabled = true;
+
+    const post = {
+      author: userName,
+      tag: selectedTag,
+      text: text,
+      likes: 0,
+      time: Date.now()
+    };
+
+    try {
+      const res = await fetch(`${FIREBASE_URL}/posts.json`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(post)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      haptic('success');
+      toast('✅ Опубликовано!');
+      textEl.value = '';
+      updateCounter();
+      await loadPosts();
+    } catch (e) {
+      console.warn('submit error:', e.message);
+      haptic('error');
+      toast('Не удалось отправить. Проверьте сеть');
+    } finally {
+      submitBtn.disabled = false;
+    }
+  }
+
+  // ===== СЧЁТЧИК =====
+  function updateCounter() {
+    const len = textEl.value.length;
+    charEl.textContent = len + ' / ' + MAX_LEN;
+    charEl.className = 'char-counter';
+    if (len > MAX_LEN * 0.85) charEl.classList.add('warn');
+    if (len > MAX_LEN * 0.95) charEl.classList.add('danger');
+    submitBtn.disabled = len === 0 || len > MAX_LEN;
+  }
+
+  // ===== ПРИГЛАШЕНИЕ =====
+  function inviteFriends() {
+    haptic('medium');
+    const link = 'https://t.me/themyempirebot/app';
+    const text = 'Заходи в нашу живую ленту в Telegram!';
+    try {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text + ' ' + link).then(() => toast('📋 Скопировано!')).catch(() => {});
+      }
+    } catch(e) {}
+    const shareUrl = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text);
+    try {
+      if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl);
+      else window.open(shareUrl, '_blank');
+    } catch(e) { window.open(shareUrl, '_blank'); }
+  }
+
+  // ===== ИНИЦИАЛИЗАЦИЯ =====
+  renderTags();
+  updateCounter();
+  setStatus('loading', 'Подключение...');
+
+  textEl.addEventListener('input', updateCounter);
+  submitBtn.addEventListener('click', submitPost);
+  document.getElementById('inviteBtn').addEventListener('click', inviteFriends);
+
+  loadPosts();
+  setInterval(loadPosts, POLL_INTERVAL);
+  setInterval(() => { renderFeed(); }, 30000);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') loadPosts();
+  });
+});
+</script>
+</body>
+  </html>
