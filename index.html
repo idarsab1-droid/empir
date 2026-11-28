@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MY EMPIRE: Захват Территории</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: -apple-system, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #050810;
+    color: #fff;
+  }
+  #app {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ===== HEADER ===== */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    background: rgba(10, 15, 25, 0.97);
+    border-bottom: 1px solid #1a2433;
+    z-index: 100;
+    flex-shrink: 0;
+    gap: 6px;
+  }
+  .header-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+  .title {
+    font-size: 0.82rem;
+    font-weight: 800;
+    background: linear-gradient(90deg, #22d3ee, #7c5cff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    white-space: nowrap;
+    letter-spacing: 0.3px;
+  }
+  .status-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: #7d8b99;
+    flex-wrap: wrap;
+  }
+  .status-line .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #f0b429;
+    flex-shrink: 0;
+    transition: 0.3s;
+  }
+  .status-line .dot.online { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+  .status-line .dot.offline { background: #e53935; box-shadow: 0 0 6px #e53935; }
+  .status-line .dot.loading { animation: pulseDot 1s infinite; }
+  @keyframes pulseDot { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .status-line .sep { color: #3a4a5c; }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .energy-badge {
+    background: #131a26;
+    border: 1px solid #1e2836;
+    border-radius: 12px;
+    padding: 4px 8px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: #ffd966;
+    white-space: nowrap;
+  }
+  .icon-btn {
+    background: #131a26;
+    border: 1px solid #1e2836;
+    border-radius: 10px;
+    color: #fff;
+    padding: 6px 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.15s;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .icon-btn:active {
+    transform: scale(0.92);
+    background: #1e2836;
+  }
+
+  /* ===== CANVAS ===== */
+  .canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: #050810;
+    touch-action: none;
+  }
+  #map {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  /* ===== CROSSHAIR ===== */
+  .crosshair {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 80px;
+    height: 80px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 50;
+  }
+  .crosshair .ring {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 60px;
+    height: 60px;
+    border: 1.5px solid rgba(34, 211, 238, 0.6);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 12px rgba(34, 211, 238, 0.4), inset 0 0 12px rgba(34, 211, 238, 0.15);
+  }
+  .crosshair .dot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    background: #22d3ee;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 10px #22d3ee;
+  }
+  .crosshair .cross-h, .crosshair .cross-v {
+    position: absolute;
+    background: #22d3ee;
+    box-shadow: 0 0 6px #22d3ee;
+  }
+  .crosshair .cross-h {
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 1.5px;
+    transform: translateY(-50%);
+  }
+  .crosshair .cross-v {
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1.5px;
+    transform: translateX(-50%);
+  }
+
+  /* ===== ZOOM ===== */
+  .zoom-controls {
+    position: absolute;
+    right: 10px;
+    top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 60;
+  }
+  .zoom-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: rgba(19, 26, 38, 0.92);
+    border: 1px solid #1e2836;
+    color: #fff;
+    font-size: 1.25rem;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(8px);
+    transition: 0.15s;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+  }
+  .zoom-btn:active {
+    transform: scale(0.9);
+    background: #1e2836;
+  }
+
+  /* ===== INFO PANEL ===== */
+  .info-panel {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    top: 64px;
+    background: rgba(19, 26, 38, 0.97);
+    border: 1px solid #2e3d4d;
+    border-radius: 12px;
+    padding: 8px 14px;
+    font-size: 0.72rem;
+    color: #fff;
+    backdrop-filter: blur(10px);
+    z-index: 70;
+    display: none;
+    max-width: 92%;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    animation: fadeInPanel 0.2s ease;
+  }
+  .info-panel.show { display: block; }
+  .info-panel b { color: #22d3ee; }
+  .info-panel .tag { color: #f5b842; font-weight: 700; }
+  @keyframes fadeInPanel { from{opacity:0;transform:translate(-50%,-6px)} to{opacity:1;transform:translate(-50%,0)} }
+
+  /* ===== ACTION BAR ===== */
+  .action-bar {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 74px;
+    display: flex;
+    gap: 8px;
+    z-index: 60;
+    width: 100%;
+    max-width: 400px;
+    padding: 0 12px;
+    justify-content: center;
+  }
+  .action-btn {
+    flex: 1;
+    padding: 12px 8px;
+    border-radius: 14px;
+    border: none;
+    font-size: 0.75rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: 0.15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    line-height: 1.15;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    text-align: center;
+  }
+  .action-btn:active {
+    transform: scale(0.95);
+  }
+  .action-btn.capture {
+    background: linear-gradient(135deg, #22d3ee, #0891b2);
+    color: #0a0e14;
+  }
+  .action-btn.mega {
+    background: linear-gradient(135deg, #f5b842, #d99b1f);
+    color: #0a0e14;
+    border: 1.5px solid #ffd966;
+  }
+  .action-btn small {
+    font-size: 0.6rem;
+    opacity: 0.85;
+    font-weight: 600;
+  }
+
+  /* ===== BOTTOM BAR ===== */
+  .bottom-bar {
+    background: rgba(10, 15, 25, 0.97);
+    border-top: 1px solid #1a2433;
+    padding: 8px 8px 12px;
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+    z-index: 100;
+  }
+  .bottom-btn {
+    flex: 1;
+    padding: 10px 2px;
+    border-radius: 12px;
+    border: 1px solid #1e2836;
+    background: #131a26;
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    transition: 0.15s;
+    line-height: 1.15;
+    text-align: center;
+  }
+  .bottom-btn:active {
+    transform: scale(0.94);
+  }
+  .bottom-btn .icon {
+    font-size: 1.05rem;
+  }
+  .bottom-btn.ads {
+    background: linear-gradient(135deg, #f5b842, #d99b1f);
+    color: #0a0e14;
+    border-color: #d99b1f;
+  }
+  .bottom-btn.clan {
+    background: linear-gradient(135deg, #7c5cff, #5b3fd9);
+    color: #fff;
+    border-color: #5b3fd9;
+  }
+  .bottom-btn.invite {
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    color: #fff;
+    border-color: #16a34a;
+  }
+
+  /* ===== MODAL ===== */
+  .modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.85);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    padding: 20px;
+  }
+  .modal.show { display: flex; }
+  .modal-card {
+    background: #131a26;
+    border-radius: 20px;
+    padding: 22px 20px;
+    max-width: 340px;
+    width: 100%;
+    text-align: center;
+    border: 1px solid #1e2836;
+    animation: popModal 0.3s ease;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  @keyframes popModal {
+    0% { transform: scale(0.85); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .modal-card h3 {
+    font-size: 1.1rem;
+    margin-bottom: 10px;
+    color: #fff;
+  }
+  .modal-card p {
+    color: #b8c4d8;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    margin-bottom: 14px;
+  }
+  .modal-card input {
+    width: 100%;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid #1e2836;
+    background: #0a0e14;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+    outline: none;
+  }
+  .modal-card input:focus { border-color: #22d3ee; }
+  .color-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .color-opt {
+    width: 100%;
+    aspect-ratio: 1/1;
+    border-radius: 10px;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: 0.15s;
+  }
+  .color-opt.active {
+    border-color: #fff;
+    transform: scale(1.1);
+    box-shadow: 0 0 15px rgba(255, 255, 255, 0.5);
+  }
+  .color-opt:active { transform: scale(0.9); }
+  .modal-btn {
+    width: 100%;
+    padding: 13px;
+    border-radius: 12px;
+    border: none;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    margin-bottom: 6px;
+    transition: 0.15s;
+  }
+  .modal-btn:active { transform: scale(0.97); }
+  .modal-btn.primary {
+    background: linear-gradient(135deg, #7c5cff, #5b3fd9);
+    color: #fff;
+  }
+  .modal-btn.secondary {
+    background: #1e2836;
+    color: #8a95a8;
+  }
+
+  /* ===== TOAST ===== */
+  .toast {
+    position: fixed;
+    bottom: 150px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1e2836;
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 20px;
+    font-weight: 600;
+    font-size: 0.78rem;
+    opacity: 0;
+    transition: 0.2s;
+    pointer-events: none;
+    z-index: 2500;
+    white-space: nowrap;
+    max-width: 90%;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    border: 1px solid #2a3648;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div class="header-left">
+      <div class="title">MY EMPIRE · ЗАХВАТ</div>
+      <div class="status-line">
+        <span class="dot loading" id="statusDot"></span>
+        <span id="statusText">Подключение...</span>
+        <span class="sep">·</span>
+        <span id="zonesCount">Зон: 0</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="energy-badge" id="energyBadge">⚡ 5/5</div>
+    </div>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="map"></canvas>
+    <div class="crosshair">
+      <div class="cross-h"></div>
+      <div class="cross-v"></div>
+      <div class="ring"></div>
+      <div class="dot"></div>
+    </div>
+    <div class="zoom-controls">
+      <button class="zoom-btn" id="zoomInBtn">+</button>
+      <button class="zoom-btn" id="zoomOutBtn">−</button>
+    </div>
+    <div class="info-panel" id="infoPanel"></div>
+    <div class="action-bar">
+      <button class="action-btn capture" id="captureBtn">
+        🎯 Захватить
+        <small>1 ⚡</small>
+      </button>
+      <button class="action-btn mega" id="megaBtn">
+        👑 Мега-цитадель
+        <small>×3 размер</small>
+      </button>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <button class="bottom-btn ads" id="adsBtn"><span class="icon">🎬</span>+5 ⚡</button>
+    <button class="bottom-btn clan" id="clanBtn"><span class="icon">🚩</span>Клан</button>
+    <button class="bottom-btn invite" id="inviteBtn"><span class="icon">👥</span>Позвать</button>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="modal-card">
+    <h3 id="modalTitle">🚩 Клан и цвет</h3>
+    <p id="modalText">Введи тег клана (до 6 символов) и выбери цвет империи</p>
+    <input type="text" id="clanInput" maxlength="6" placeholder="ТЕГ" />
+    <div class="color-grid" id="colorGrid"></div>
+    <button class="modal-btn primary" id="modalConfirm">Сохранить</button>
+    <button class="modal-btn secondary" id="modalCancel">Отмена</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+  // =====================================================================
+  // НАСТРОЙКИ
+  // =====================================================================
+  const BOT_USERNAME = 'themyempirebot';
+  const APP_NAME = 'app';
+  const FIREBASE_URL = 'https://pixel-battle-81b48-default-rtdb.europe-west1.firebasedatabase.app';
+  const MAX_ENERGY = 5;
+  const ENERGY_RESTORE_MS = 3 * 60 * 1000;
+  const MAP_W = 2000;
+  const MAP_H = 2000;
+  const SNAP_STEP = 40;
+  const ZONE_RADIUS = 60;
+  const MEGA_RADIUS = 180;
+
+  const COLORS = [
+    '#22d3ee', '#7c5cff', '#f43f5e', '#22c55e', '#f5b842',
+    '#ec4899', '#3b82f6', '#a3e635', '#f97316', '#ffffff'
+  ];
+  // =====================================================================
+
+  // ===== TELEGRAM =====
+  try { window.Telegram?.WebApp?.ready(); window.Telegram?.WebApp?.expand(); } catch(e) {}
+  const tg = window.Telegram?.WebApp;
+  const tgUser = tg?.initDataUnsafe?.user || { first_name: 'Игрок', id: 'guest' };
+  const tgUserId = String(tgUser.id || 'guest');
+  const startParam = tg?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get('startapp') || '';
+
+  function haptic(type) {
+    try {
+      if (!tg?.HapticFeedback) return;
+      if (type === 'light') tg.HapticFeedback.impactOccurred('light');
+      else if (type === 'medium') tg.HapticFeedback.impactOccurred('medium');
+      else if (type === 'heavy') tg.HapticFeedback.impactOccurred('heavy');
+      else if (type === 'success') tg.HapticFeedback.notificationOccurred('success');
+      else if (type === 'error') tg.HapticFeedback.notificationOccurred('error');
+    } catch(e) {}
+  }
+
+  // ===== LOCALSTORAGE =====
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem('em_' + k); return v === null ? d : JSON.parse(v); } catch(e) { return d; } },
+    set(k, v) { try { localStorage.setItem('em_' + k, JSON.stringify(v)); } catch(e) {} }
+  };
+
+  // ===== СОСТОЯНИЕ =====
+  let clanTag = LS.get('clan', '');
+  let empireColor = LS.get('color', COLORS[0]);
+  let energy = LS.get('energy', MAX_ENERGY);
+  let lastEnergyTs = LS.get('energyTs', Date.now());
+  let zones = {};
+  let mapReady = false;
+
+  if (startParam && /^[A-Za-z0-9]{1,6}$/.test(startParam)) {
+    clanTag = startParam.toUpperCase().slice(0, 6);
+    LS.set('clan', clanTag);
+  }
+
+  // ===== TOAST =====
+  let toastT = null;
+  function toast(msg, dur = 2000) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    if (toastT) clearTimeout(toastT);
+    toastT = setTimeout(() => el.classList.remove('show'), dur);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  // ===== ЭНЕРГИЯ =====
+  function getEnergy() {
+    const now = Date.now();
+    const elapsed = now - lastEnergyTs;
+    if (energy < MAX_ENERGY && elapsed >= ENERGY_RESTORE_MS) {
+      const gain = Math.floor(elapsed / ENERGY_RESTORE_MS);
+      energy = Math.min(MAX_ENERGY, energy + gain);
+      lastEnergyTs = now - (elapsed % ENERGY_RESTORE_MS);
+      LS.set('energy', energy);
+      LS.set('energyTs', lastEnergyTs);
+    }
+    return energy;
+  }
+  function renderEnergy() {
+    const e = getEnergy();
+    const el = document.getElementById('energyBadge');
+    if (e < MAX_ENERGY) {
+      const left = Math.ceil((ENERGY_RESTORE_MS - (Date.now() - lastEnergyTs)) / 1000);
+      const m = Math.floor(left / 60);
+      const s = left % 60;
+      el.textContent = '⚡ ' + e + '/5 (' + m + ':' + String(s).padStart(2, '0') + ')';
+    } else {
+      el.textContent = '⚡ ' + e + '/5';
+    }
+  }
+  function spendEnergy(n = 1) {
+    const e = getEnergy();
+    if (e < n) { haptic('error'); toast('Недостаточно энергии!'); return false; }
+    if (energy === MAX_ENERGY) lastEnergyTs = Date.now();
+    energy -= n;
+    LS.set('energy', energy);
+    LS.set('energyTs', lastEnergyTs);
+    renderEnergy();
+    return true;
+  }
+
+  // ===== СТАТУС =====
+  function setStatus(state, text) {
+    document.getElementById('statusDot').className = 'dot ' + state;
+    document.getElementById('statusText').textContent = text;
+  }
+
+  // ===== CANVAS И КАМЕРА =====
+  const canvas = document.getElementById('map');
+  const ctx = canvas.getContext('2d');
+  let camX = 0, camY = 0, camScale = 0.5;
+  const MIN_SCALE = 0.15, MAX_SCALE = 3;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resizeCanvas() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const wrap = canvas.parentElement;
+    canvas.width = wrap.clientWidth * dpr;
+    canvas.height = wrap.clientHeight * dpr;
+    canvas.style.width = wrap.clientWidth + 'px';
+    canvas.style.height = wrap.clientHeight + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function centerCamera() {
+    const wrap = canvas.parentElement;
+    camScale = 0.5;
+    camX = (wrap.clientWidth - MAP_W * camScale) / 2;
+    camY = (wrap.clientHeight - MAP_H * camScale) / 2;
+  }
+
+  // ===== ГЕНЕРАЦИЯ МАТЕРИКОВ =====
+  const CONTINENTS = [
+    { cx: 400, cy: 550, r: 220, name: 'A' },
+    { cx: 950, cy: 350, r: 180, name: 'B' },
+    { cx: 1500, cy: 500, r: 260, name: 'C' },
+    { cx: 500, cy: 1300, r: 200, name: 'D' },
+    { cx: 1100, cy: 1500, r: 240, name: 'E' },
+    { cx: 1650, cy: 1400, r: 150, name: 'F' }
+  ];
+  const ISLANDS = [
+    { cx: 800, cy: 900, r: 60 },
+    { cx: 1300, cy: 900, r: 50 },
+    { cx: 250, cy: 950, r: 40 },
+    { cx: 1750, cy: 800, r: 55 }
+  ];
+
+  function drawWorld() {
+    const wrap = canvas.parentElement;
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+
+    // Фон океана
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#050810');
+    grad.addColorStop(0.5, '#080d18');
+    grad.addColorStop(1, '#050810');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Сетка
+    ctx.save();
+    const gridStep = 100 * camScale;
+    if (gridStep > 15) {
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.08)';
+      ctx.lineWidth = 0.5;
+      const startX = camX % gridStep;
+      const startY = camY % gridStep;
+      for (let x = startX; x < w; x += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      for (let y = startY; y < h; y += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Материки
+    CONTINENTS.forEach(c => {
+      const px = camX + c.cx * camScale;
+      const py = camY + c.cy * camScale;
+      const pr = c.r * camScale;
+      if (px + pr < 0 || px - pr > w || py + pr < 0 || py - pr > h) return;
+
+      const g = ctx.createRadialGradient(px, py, 0, px, py, pr);
+      g.addColorStop(0, 'rgba(20, 40, 65, 0.95)');
+      g.addColorStop(0.6, 'rgba(15, 30, 50, 0.9)');
+      g.addColorStop(1, 'rgba(8, 20, 35, 0.85)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)';
+      ctx.lineWidth = 1.2;
+      ctx.shadowColor = 'rgba(34, 211, 238, 0.5)';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    });
+
+    ISLANDS.forEach(c => {
+      const px = camX + c.cx * camScale;
+      const py = camY + c.cy * camScale;
+      const pr = c.r * camScale;
+      if (px + pr < 0 || px - pr > w || py + pr < 0 || py - pr > h) return;
+      ctx.fillStyle 
