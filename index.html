@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Universe — Firebase</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+      color: #f8fafc;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      cursor: none;
+    }
+    .hud {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 14px 18px;
+      border-radius: 14px;
+      pointer-events: none;
+    }
+    .hud h1 { font-size: 1rem; margin-bottom: 4px; letter-spacing: 0.5px; }
+    .hud p { font-size: 0.8rem; color: #94a3b8; }
+    .online-count { color: #38bdf8; font-weight: bold; }
+
+    .chat-box {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(10px);
+      padding: 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    input {
+      background: transparent;
+      border: none;
+      color: #fff;
+      padding: 8px 16px;
+      outline: none;
+      width: 240px;
+      font-size: 0.9rem;
+    }
+    button {
+      background: #38bdf8;
+      color: #020617;
+      border: none;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.2s;
+    }
+    button:hover { background: #7dd3fc; transform: scale(1.03); }
+  </style>
+</head>
+<body>
+
+  <div class="hud">
+    <h1>✨ Живой Космос</h1>
+    <p>В сети: <span id="count" class="online-count">1</span> • Клик — пустить волну</p>
+  </div>
+
+  <canvas id="space"></canvas>
+
+  <form class="chat-box" id="msgForm">
+    <input type="text" id="msgInput" placeholder="Оставить след в космосе..." maxlength="40" autocomplete="off">
+    <button type="submit">Отправить</button>
+  </form>
+
+  <script src="https://gstatic.com"></script>
+  <script src="https://gstatic.com"></script>
+
+  <script>
+    // 1. Подключение к Firebase
+    firebase.initializeApp({
+      databaseURL: "https://firebasedatabase.app"
+    });
+    const db = firebase.database();
+    const playersRef = db.ref('universe/players');
+    const pulsesRef = db.ref('universe/pulses');
+    const messagesRef = db.ref('universe/messages');
+
+    // 2. Генерация данных текущего игрока
+    const myId = 'user_' + Math.random().toString(36).substr(2, 9);
+    const colors = ['#38bdf8', '#f472b6', '#a78bfa', '#34d399', '#fbbf24', '#fb7185'];
+    const myColor = colors[Math.floor(Math.random() * colors.length)];
+    const myRef = playersRef.child(myId);
+
+    // Автоматически удаляем игрока при закрытии вкладки
+    myRef.onDisconnect().remove();
+
+    let myX = window.innerWidth / 2;
+    let myY = window.innerHeight / 2;
+    let players = {};
+    let pulses = [];
+    let messages = [];
+
+    // 3. Настройка Canvas
+    const canvas = document.getElementById('space');
+    const ctx = canvas.getContext('2d');
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Фоновые звезды
+    const stars = Array.from({ length: 120 }, () => ({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      r: Math.random() * 1.5,
+      a: Math.random()
+    }));
+
+    // 4. Отправка координат курсора (с ограничением частоты)
+    let lastSent = 0;
+    window.addEventListener('mousemove', (e) => {
+      myX = e.clientX;
+      myY = e.clientY;
+      const now = Date.now();
+      if (now - lastSent > 40) {
+        lastSent = now;
+        myRef.set({
+          x: myX / canvas.width,
+          y: myY / canvas.height,
+          color: myColor
+        });
+      }
+    });
+
+    // 5. Клик — создание гравитационной волны
+    canvas.addEventListener('click', (e) => {
+      const pulse = pulsesRef.push();
+      pulse.set({
+        x: e.clientX / canvas.width,
+        y: e.clientY / canvas.height,
+        color: myColor,
+        time: Date.now()
+      });
+      setTimeout(() => pulse.remove(), 1500);
+    });
+
+    // 6. Отправка текстового сообщения в точку курсора
+    document.getElementById('msgForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('msgInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const msg = messagesRef.push();
+      msg.set({
+        text: text,
+        x: myX / canvas.width,
+        y: myY / canvas.height,
+        color: myColor
+      });
+      input.value = '';
+      setTimeout(() => msg.remove(), 8000); // Сообщение висит 8 секунд
+    });
+
+    // 7. Слушаем изменения из Firebase
+    playersRef.on('value', (snap) => {
+      players = snap.val() || {};
+      document.getElementById('count').textContent = Math.max(1, Object.keys(players).length);
+    });
+
+    pulsesRef.on('child_added', (snap) => {
+      const val = snap.val();
+      pulses.push({ ...val, radius: 5, alpha: 1 });
+    });
+
+    messagesRef.on('value', (snap) => {
+      messages = snap.val() ? Object.values(snap.val()) : [];
+    });
+
+    // 8. Анимационный цикл
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Рисуем фоновые звезды
+      stars.forEach(s => {
+        ctx.fillStyle = `rgba(255, 255, 255, ${s.a})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Рисуем волны от кликов
+      for (let i = pulses.length - 1; i >= 0; i--) {
+        const p = pulses[i];
+        p.radius += 3.5;
+        p.alpha -= 0.02;
+        if (p.alpha <= 0) {
+          pulses.splice(i, 1);
+          continue;
+        }
+        ctx.strokeStyle = p.color;
+        ctx.globalAlpha = p.alpha;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x * canvas.width, p.y * canvas.height, p.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      // Рисуем плавающие сообщения
+      ctx.font = '600 15px system-ui';
+      ctx.textAlign = 'center';
+      messages.forEach(m => {
+        const px = m.x * canvas.width;
+        const py = m.y * canvas.height - 25;
+        ctx.fillStyle = m.color;
+        ctx.shadowColor = m.color;
+        ctx.shadowBlur = 12;
+        ctx.fillText(m.text, px, py);
+        ctx.shadowBlur = 0;
+      });
+
+      // Рисуем других игроков
+      Object.entries(players).forEach(([id, p]) => {
+        if (id === myId) return;
+        drawOrb(p.x * canvas.width, p.y * canvas.height, p.color);
+      });
+
+      // Рисуем себя
+      drawOrb(myX, myY, myColor);
+
+      requestAnimationFrame(animate);
+    }
+
+    function drawOrb(x, y, color) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    animate();
+  </script>
+</body>
+</html>
