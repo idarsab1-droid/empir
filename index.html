@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEONSMASH.IO — Multiplayer Arena</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      background: #050811;
+      color: #fff;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      user-select: none;
+    }
+    canvas { display: block; cursor: crosshair; }
+
+    /* Экран входа */
+    #login-screen {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 17, 0.85);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+    .login-card {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      padding: 32px;
+      border-radius: 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+      width: 340px;
+    }
+    .login-card h1 {
+      font-size: 1.8rem;
+      background: linear-gradient(90deg, #38bdf8, #e879f9);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    .login-card p { color: #94a3b8; font-size: 0.9rem; margin-bottom: 20px; }
+    .login-card input {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #020617;
+      color: #fff;
+      font-size: 1rem;
+      margin-bottom: 16px;
+      outline: none;
+      text-align: center;
+    }
+    .login-card input:focus { border-color: #38bdf8; }
+    .login-card button {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(90deg, #0284c7, #c026d3);
+      color: #fff;
+      font-weight: bold;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+    .login-card button:hover { opacity: 0.9; transform: scale(1.02); }
+
+    /* Интерфейс во время игры */
+    .hud-top-right {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 16px;
+      border-radius: 14px;
+      min-width: 210px;
+      pointer-events: none;
+    }
+    .hud-top-right h3 { font-size: 0.85rem; color: #38bdf8; text-transform: uppercase; margin-bottom: 10px; letter-spacing: 1px; }
+    .leader-item { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 6px; }
+    .leader-item.me { color: #fde047; font-weight: bold; }
+
+    .hud-bottom-left {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      background: rgba(15, 23, 42, 0.75);
+      padding: 12px 18px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="login-screen">
+    <div class="login-card">
+      <h1>NEONSMASH.IO</h1>
+      <p>WASD — движение • ЛКМ — огонь</p>
+      <input type="text" id="nickname" placeholder="Введи свой ник..." maxlength="14" value="Player">
+      <button id="play-btn">В БОЙ</button>
+    </div>
+  </div>
+
+  <div class="hud-top-right">
+    <h3>🏆 Топ арены</h3>
+    <div id="leaderboard"></div>
+  </div>
+
+  <div class="hud-bottom-left">
+    Очки: <strong id="score-val" style="color:#38bdf8">0</strong> &nbsp;|&nbsp;
+    HP: <strong id="hp-val" style="color:#4ade80">100</strong>
+  </div>
+
+  <canvas id="game"></canvas>
+
+  <script src="https://gstatic.com"></script>
+  <script src="https://gstatic.com"></script>
+
+  <script>
+    firebase.initializeApp({
+      databaseURL: "https://firebasedatabase.app"
+    });
+    const db = firebase.database();
+    const playersRef = db.ref('arena/players');
+    const bulletsRef = db.ref('arena/bullets');
+    const orbsRef = db.ref('arena/orbs');
+
+    const MAP_SIZE = 2000;
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Состояние игры
+    let isPlaying = false;
+    const myId = 'p_' + Math.random().toString(36).substr(2, 9);
+    const colors = ['#38bdf8', '#f472b6', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#22d3ee'];
+    const myColor = colors[Math.floor(Math.random() * colors.length)];
+
+    let me = {
+      name: 'Player',
+      x: Math.random() * (MAP_SIZE - 200) + 100,
+      y: Math.random() * (MAP_SIZE - 200) + 100,
+      hp: 100,
+      score: 0,
+      color: myColor,
+      angle: 0
+    };
+
+    let otherPlayers = {};
+    let bullets = {};
+    let orbs = {};
+    const keys = {};
+    let mouse = { x: canvas.width / 2, y: canvas.height / 2 };
+
+    // Управление
+    window.addEventListener('keydown', e => keys[e.code] = true);
+    window.addEventListener('keyup', e => keys[e.code] = false);
+    window.addEventListener('mousemove', e => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    });
+
+    // Старт игры
+    document.getElementById('play-btn').addEventListener('click', () => {
+      const nick = document.getElementById('nickname').value.trim();
+      me.name = nick || 'Anon_' + Math.floor(Math.random() * 999);
+      me.hp = 100;
+      me.score = 0;
+      me.x = Math.random() * (MAP_SIZE - 200) + 100;
+      me.y = Math.random() * (MAP_SIZE - 200) + 100;
+
+      document.getElementById('login-screen').style.display = 'none';
+      isPlaying = true;
+
+      const myRef = playersRef.child(myId);
+      myRef.set(me);
+      myRef.onDisconnect().remove();
+      spawnInitialOrbs();
+    });
+
+    // Генерация еды (энергосфер), если их мало
+    function spawnInitialOrbs() {
+      orbsRef.once('value', snap => {
+        const current = snap.val() || {};
+        if (Object.keys(current).length < 45) {
+          for (let i = 0; i < 30; i++) {
+            orbsRef.push({
+              x: Math.random() * (MAP_SIZE - 60) + 30,
+              y: Math.random() * (MAP_SIZE - 60) + 30,
+              color: colors[Math.floor(Math.random() * colors.length)],
+              val: 10
+            });
+          }
+        }
+      });
+    }
+
+    // Стрельба
+    let lastShot = 0;
+    window.addEventListener('mousedown', () => {
+      if (!isPlaying) return;
+      const now = Date.now();
+      if (now - lastShot < 220) return; // Скорострельность
+      lastShot = now;
+
+      const bRef = bulletsRef.push();
+      bRef.set({
+        owner: myId,
+        x: me.x + Math.cos(me.angle) * 28,
+        y: me.y + Math.sin(me.angle) * 28,
+        vx: Math.cos(me.angle) * 14,
+        vy: Math.sin(me.angle) * 14,
+        color: me.color,
+        createdAt: now
+      });
+    });
+
+    // Синхронизация с Firebase
+    playersRef.on('value', snap => {
+      const all = snap.val() || {};
+      updateLeaderboard(all);
+
+      // Проверяем, не убили ли нас
+      if (isPlaying && all[myId] && all[myId].hp <= 0) {
+        isPlaying = false;
+        playersRef.child(myId).remove();
+        alert('Тебя уничтожили! Итоговый счет: ' + me.score);
+        document.getElementById('login-screen').style.display = 'flex';
+      } else if (isPlaying && all[myId]) {
+        me.hp = all[myId].hp; // Синхронизируем урон от других
+      }
+
+      delete all[myId];
+      otherPlayers = all;
+    });
+
+    orbsRef.on('value', snap => orbs = snap.val() || {});
+    bulletsRef.on('value', snap => bullets = snap.val() || {});
+
+    function updateLeaderboard(allPlayers) {
+      const sorted = Object.entries(allPlayers)
+        .map(([id, p]) => ({ id, ...p }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 5);
+
+      const lb = document.getElementById('leaderboard');
+      lb.innerHTML = sorted.map((p, i) => `
+        <div class="leader-item ${p.id === myId ? 'me' : ''}">
+          <span>${i + 1}. ${escapeHtml(p.name)}</span>
+          <span>${p.score}</span>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    // Игровой цикл
+    let lastSync = 0;
+    function loop() {
+      if (isPlaying) {
+        // Движение
+        const speed = 5;
+        if (keys['KeyW'] || keys['ArrowUp']) me.y -= speed;
+        if (keys['KeyS'] || keys['ArrowDown']) me.y += speed;
+        if (keys['KeyA'] || keys['ArrowLeft']) me.x -= speed;
+        if (keys['KeyD'] || keys['ArrowRight']) me.x += speed;
+
+        // Границы карты
+        me.x = Math.max(25, Math.min(MAP_SIZE - 25, me.x));
+        me.y = Math.max(25, Math.min(MAP_SIZE - 25, me.y));
+
+        // Угол поворота на курсор
+        me.angle = Math.atan2(mouse.y - canvas.height / 2, mouse.x - canvas.width / 2);
+
+        const myRadius = 20 + Math.min(25, me.score / 40);
+
+        // Сбор сфер
+        Object.entries(orbs).forEach(([id, orb]) => {
+          const dist = Math.hypot(me.x - orb.x, me.y - orb.y);
+          if (dist < myRadius + 8) {
+            orbsRef.child(id).remove();
+            me.score += orb.val || 10;
+            me.hp = Math.min(100, me.hp + 5);
+            // Спавним новую сферу взамен
+            orbsRef.push({
+              x: Math.random() * (MAP_SIZE - 60) + 30,
+              y: Math.random() * (MAP_SIZE - 60) + 30,
+              color: colors[Math.floor(Math.random() * colors.length)],
+              val: 10
+            });
+          }
+        });
+
+        // Обновление моих пуль и проверка попаданий
+        const now = Date.now();
+        Object.entries(bullets).forEach(([id, b]) => {
+          if (b.owner === myId) {
+            b.x += b.vx;
+            b.y += b.vy;
+
+    
